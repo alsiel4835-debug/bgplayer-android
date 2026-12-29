@@ -17,6 +17,10 @@ object Prefs {
     fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
     fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()
 
+    /** タイマー表示オンのときの再生中画面：split（上下に分割）／ring（レコードの二重リング）／type（数字の中にジャケット）／tape（カセット） */
+    fun comboStyle(c: Context): String = sp(c).getString("comboStyle", "ring") ?: "ring"
+    fun setComboStyle(c: Context, v: String) = sp(c).edit().putString("comboStyle", v).apply()
+
     /** 見た目：Looks.RECORD か Looks.JACKET */
     fun look(c: Context): String = sp(c).getString("look", Looks.RECORD) ?: Looks.RECORD
     fun setLook(c: Context, v: String) = sp(c).edit().putString("look", v).apply()

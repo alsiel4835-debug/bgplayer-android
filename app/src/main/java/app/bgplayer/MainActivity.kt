@@ -110,6 +110,13 @@ class MainActivity : ControllerActivity() {
     private var timerOn = true // 設定「タイマーを表示する」
     private var songsMode = 0 // 曲タブ：0＝曲の一覧、1＝プレイリスト
     private var comboBar: ProgressBar? = null
+    // タイマーと曲をひとつの絵にまとめた再生中画面（融合デザイン）の部品
+    private var fuseView: FuseView? = null
+    private var fuseInfo: TextView? = null
+    private var fuseBtn: TextView? = null
+    private var fuseTimerTxt: TextView? = null
+    private var fuseSongTxt: TextView? = null
+    private var fuseSeed: String? = null
     private var tmMM: TextView? = null
     private var tmSS: TextView? = null
     private var tmDigits: View? = null
@@ -192,10 +199,12 @@ class MainActivity : ControllerActivity() {
     override fun onStart() {
         super.onStart()
         turntable?.active = true
+        fuseView?.active = true
     }
 
     override fun onStop() {
         turntable?.active = false
+        fuseView?.active = false
         super.onStop()
     }
 
@@ -345,6 +354,7 @@ class MainActivity : ControllerActivity() {
         listAdapter = null; pickConfirm = null; delBtn = null
         tmMM = null; tmSS = null; tmDigits = null; tmCards = emptyList(); tmColon = emptyList(); tmTicks = emptyList()
         comboBar = null
+        fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
         delArmed = false
@@ -535,6 +545,8 @@ class MainActivity : ControllerActivity() {
      * 曲はジャケットの上に、小さな半透明の操作パネルを重ねる。
      */
     private fun buildCombo(): View {
+        val style = Prefs.comboStyle(this)
+        if (style != "split") return buildFuse(style)
         Pomodoro.load(this)
         if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
 
@@ -665,6 +677,164 @@ class MainActivity : ControllerActivity() {
                     addView(music, FrameLayout.LayoutParams(MATCH, MATCH))
                 }, lin(MATCH, 0, 1f))
             }
+        }
+    }
+
+    /**
+     * 融合デザイン：タイマーと曲をひとつの絵にまとめた再生中画面。
+     * 上の段がタイマーの操作、真ん中の絵が残り時間と今の曲、下の段が曲の操作。
+     * 絵をタップすると曲の再生・一時停止、左上の「作業 25分」をタップするとタイマー画面へ。
+     */
+    private fun buildFuse(style: String): View {
+        Pomodoro.load(this)
+        if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
+
+        // ── 上：タイマーの操作
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fuseInfo = tv(14f, ui.mute, bold = true).apply {
+            minHeight = px(44f)
+            gravity = Gravity.CENTER_VERTICAL
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(px(6f), 0, px(6f), 0)
+            background = pressable(null, pxf(12f))
+            setOnClickListener { showTab(Tab.TIMER) }
+        }
+        bar.addView(fuseInfo, lin(0, WRAP, 1f))
+        bar.addView(iconBtn(Icon.REPEAT, ui.ink, 40f, 11f, "タイマーをリセット") { timerReset() }.apply {
+            background = pressableOval(oval(tCard()))
+        })
+        bar.addView(iconBtn(Icon.NEXT, ui.ink, 40f, 12f, "次の時間へ進む") { timerSkip() }.apply {
+            background = pressableOval(oval(tCard()))
+        }, lin(px(40f), px(40f)).apply { marginStart = px(8f) })
+        fuseBtn = TextView(this).apply {
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF121214.toInt())
+            typeface = Typeface.DEFAULT_BOLD
+            setOnClickListener { timerToggle() }
+        }
+        bar.addView(fuseBtn, lin(px(100f), px(42f)).apply { marginStart = px(10f) })
+
+        // ── 真ん中：時間と曲をまとめた絵
+        val pic: FuseView = when (style) {
+            "type" -> TypeFuseView(this)
+            "tape" -> TapeFuseView(this)
+            else -> RingFuseView(this)
+        }
+        pic.contentDescription = "タイマーの残り時間と今の曲。タップで曲を再生・一時停止"
+        pic.setOnClickListener { togglePlay() }
+        pic.active = true
+        fuseView = pic
+
+        // ── 下：曲名と曲の操作
+        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (style == "ring") {
+            // 外の輪（タイマー）と白い点（曲）が何を表すかの手がかり
+            val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            fun stat(label: String, dot: Int): TextView {
+                val box = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(px(12f), px(8f), px(12f), px(8f))
+                    background = roundRect(tCard(), pxf(14f))
+                }
+                box.addView(tv(12f, dot, bold = true).apply { text = label })
+                val v = tv(if (land) 20f else 22f, ui.ink, bold = true).apply {
+                    typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                    maxLines = 1
+                }
+                box.addView(v)
+                stats.addView(box, lin(0, WRAP, 1f).apply { if (stats.childCount > 0) marginStart = px(10f) })
+                return v
+            }
+            fuseTimerTxt = stat("● タイマー", tAccent())
+            fuseSongTxt = stat("○ この曲", ui.mute)
+            info.addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
+        }
+        nowTitle = tv(if (land) 19f else 21f, ui.ink, black = true).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = if (land) Gravity.START else Gravity.CENTER
+        }
+        info.addView(nowTitle, lin(MATCH, WRAP))
+        nowArtist = tv(13.5f, ui.mute).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = if (land) Gravity.START else Gravity.CENTER
+        }
+        info.addView(nowArtist, lin(MATCH, WRAP).apply { topMargin = px(2f) })
+        if (style == "type") {
+            comboBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+                max = 1000
+                progressTintList = ColorStateList.valueOf(ui.accent)
+                progressBackgroundTintList = ColorStateList.valueOf(ui.track)
+            }
+            info.addView(comboBar, lin(MATCH, px(4f)).apply { topMargin = px(10f) })
+        }
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(iconBtn(Icon.PREV, ui.ink, 48f, 13f, "前の曲") { controller?.seekToPrevious() })
+        playBtn = iconBtn(Icon.PLAY, ui.onAccent, 60f, 17f, "再生") { togglePlay() }.apply {
+            background = pressableOval(oval(ui.accent))
+        }
+        row.addView(playBtn, lin(px(60f), px(60f)).apply { marginStart = px(28f); marginEnd = px(28f) })
+        row.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 13f, "次の曲") { controller?.seekToNext() })
+        info.addView(row, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+
+        refreshFuse()
+        return if (land) {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                // 左下の「^」ボタンにかからないよう、絵の下に余白をとる
+                addView(pic, lin(0, MATCH, 1.1f).apply { setMargins(px(12f), px(10f), px(8f), px(54f)) })
+                addView(LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(px(8f), px(8f), px(18f), px(12f))
+                    addView(bar, lin(MATCH, WRAP))
+                    addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+                    addView(info, lin(MATCH, WRAP))
+                    addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+                }, lin(0, MATCH, 1f))
+            }
+        } else {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(16f), px(8f), px(16f), px(14f))
+                addView(bar, lin(MATCH, WRAP))
+                addView(pic, lin(MATCH, 0, 1f).apply { setMargins(0, px(12f), 0, px(14f)) })
+                addView(info, lin(MATCH, WRAP))
+            }
+        }
+    }
+
+    /** 融合デザインの画面を、タイマーと曲の今の状態に合わせて更新する */
+    private fun refreshFuse() {
+        val f = fuseView ?: return
+        Pomodoro.load(this)
+        val left = Pomodoro.remaining(this)
+        val total = Pomodoro.total(this)
+        val secs = (left + 999) / 1000
+        val txt = String.format("%02d:%02d", secs / 60, secs % 60)
+        val acc = tAccent()
+        val p = Pomodoro.phase
+        f.timerFrac = if (total > 0) 1f - left.toFloat() / total else 0f
+        f.timeText = txt
+        f.accent = acc
+        f.side = if (p == Pomodoro.Phase.WORK) "A" else "B"
+        val c = controller
+        val dur = c?.duration ?: 0L
+        val pos = c?.currentPosition ?: 0L
+        f.songFrac = if (dur > 0) pos.toFloat() / dur else 0f
+        fuseTimerTxt?.text = txt
+        fuseTimerTxt?.setTextColor(acc)
+        fuseSongTxt?.text = if (dur > 0) "${fmtMs(pos)} / ${fmtMs(dur)}" else "--:--"
+        fuseInfo?.text = "${p.label} ${Pomodoro.minutes(this, p)}分 · 残り $txt"
+        fuseInfo?.setTextColor(acc)
+        fuseInfo?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
+        fuseBtn?.apply {
+            text = if (Pomodoro.running) "一時停止" else if (Pomodoro.fresh(this@MainActivity)) "開始" else "再開"
+            contentDescription = "タイマーを$text"
+            background = pressable(roundRect(acc, pxf(21f)), pxf(21f))
         }
     }
 
@@ -920,6 +1090,8 @@ class MainActivity : ControllerActivity() {
         }
         turntable?.playing = playing
         turntable?.hasTrack = has
+        fuseView?.playing = playing
+        fuseView?.title = if (has) (m?.title?.toString() ?: "") else "曲を選んでください"
     }
 
     // ───────────────────────── ジャケット画像と背景の色
@@ -965,6 +1137,16 @@ class MainActivity : ControllerActivity() {
         }
         turntable?.fallback = if (mix) Art.scene(sceneIndex(artSeed), 600) else null
         turntable?.art = a
+        fuseView?.let { f ->
+            // ジャケットのない曲は、曲名から選んだ絵を使う（同じ曲のあいだは作り直さない）
+            if (a == null) {
+                if (f.fallback == null || fuseSeed != artSeed) {
+                    f.fallback = Art.scene(sceneIndex(artSeed), 600)
+                    fuseSeed = artSeed
+                }
+            } else f.fallback = null
+            f.art = a
+        }
         jacketArt?.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 600))
         if (ui.jacket) {
             miniArt.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 128))
@@ -1802,6 +1984,7 @@ class MainActivity : ControllerActivity() {
     }
 
     private fun refreshTimer() {
+        refreshFuse()
         val mm = tmMM ?: return
         Pomodoro.load(this)
         val left = Pomodoro.remaining(this)
@@ -2096,10 +2279,48 @@ class MainActivity : ControllerActivity() {
             }
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), 0) })
         col.addView(tv(13f, ui.mute).apply {
-            text = "オンのときは、メニューに「タイマー」が出て、「再生中」の画面が上（横向きは左）にタイマー、下（横向きは右）に曲の画面になります。オフのときは、今までの再生中の画面です。"
+            text = "オンのときは、メニューに「タイマー」が出て、「再生中」の画面がタイマーと曲をいっしょに見せる画面になります（見せ方は下で選べます）。オフのときは、今までの再生中の画面です。"
             setLineSpacing(0f, 1.4f)
             setPadding(px(22f), px(2f), px(22f), px(4f))
         })
+        if (timerOn) {
+            col.addView(tv(14f, ui.ink, bold = true).apply {
+                text = "タイマーと曲の見せ方"
+                setPadding(px(22f), px(12f), px(22f), px(6f))
+            })
+            val curStyle = Prefs.comboStyle(this)
+            val styles = listOf(
+                "ring" to "リング", "type" to "数字", "tape" to "カセット", "split" to "分割"
+            )
+            val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(4f)) }
+            styles.forEachIndexed { i, (key, label) ->
+                val on = curStyle == key
+                chips.addView(tv(14f, if (on) ui.onAccent else ui.ink, bold = true).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    minHeight = px(44f)
+                    background = pressable(roundRect(if (on) ui.accent else 0, pxf(22f), px(1f), if (on) ui.accent else ui.line), pxf(22f))
+                    contentDescription = label + if (on) "（使用中）" else "に切り替え"
+                    setOnClickListener {
+                        if (!on) {
+                            Prefs.setComboStyle(this@MainActivity, key)
+                            showTab(Tab.SETTINGS)
+                        }
+                    }
+                }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
+            }
+            col.addView(chips)
+            col.addView(tv(13f, ui.mute).apply {
+                text = when (curStyle) {
+                    "type" -> "数字：残り時間の大きな数字の中に、今の曲のジャケットが入ります。"
+                    "tape" -> "カセット：左のリールのテープが残り時間。右に巻き取られるほど休憩が近く、休憩中はB面になります。"
+                    "split" -> "分割：上（横向きは左）にタイマー、下（横向きは右）に曲の画面です。"
+                    else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
+                } + if (curStyle != "split") "\n絵をタップすると曲の再生・一時停止、左上の「作業 25分」をタップするとタイマー画面に移ります。" else ""
+                setLineSpacing(0f, 1.4f)
+                setPadding(px(22f), px(6f), px(22f), px(4f))
+            })
+        }
 
         section("表示")
         val full = Switch(this).apply {
