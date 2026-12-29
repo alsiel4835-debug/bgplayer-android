@@ -223,7 +223,7 @@ class MainActivity : ControllerActivity() {
                 background = pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
                 contentDescription = "メニュー（再生中・曲・プレイリスト・設定）を表示"
                 elevation = pxf(6f)
-                setOnClickListener { setBarShown(true) }
+                setOnClickListener { setBarShown(tabBar.visibility != View.VISIBLE) }
             }
             handle = h
             root.addView(h, FrameLayout.LayoutParams(px(56f), px(44f), Gravity.BOTTOM or Gravity.START).apply {
@@ -248,18 +248,24 @@ class MainActivity : ControllerActivity() {
         main.removeCallbacks(hideBar)
         val off = px(58f).toFloat()
         tabBar.animate().cancel()
+        val h = handle
         if (on) {
             tabBar.visibility = View.VISIBLE
             tabBar.translationY = off
             tabBar.animate().translationY(0f).setDuration(180).start()
-            handle?.visibility = View.GONE
+            // ボタンはタブのすぐ上に移って「⌄」に変わり、押すとしまえる
+            h?.animate()?.translationY(-off)?.setDuration(180)?.start()
+            h?.setImageDrawable(IconDrawable(Icon.DOWN, ui.ink))
+            h?.contentDescription = "メニューをしまう"
             main.postDelayed(hideBar, 5000)
         } else {
             if (tabBar.visibility != View.VISIBLE) return
             tabBar.animate().translationY(off).setDuration(180).withEndAction {
                 tabBar.visibility = View.GONE
-                handle?.visibility = View.VISIBLE
             }.start()
+            h?.animate()?.translationY(0f)?.setDuration(180)?.start()
+            h?.setImageDrawable(IconDrawable(Icon.UP, ui.ink))
+            h?.contentDescription = "メニュー（再生中・曲・プレイリスト・タイマー・設定）を表示"
         }
     }
 
