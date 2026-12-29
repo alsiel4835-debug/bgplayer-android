@@ -13,6 +13,9 @@
     <!-- 「更新を確認」で新しい版を調べてダウンロードし、インストール画面を開くため -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- ポモドーロタイマー：画面を消していても時間どおりに知らせ、曲を切り替えるため -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"
@@ -47,6 +50,16 @@
                 <action android:name="androidx.media3.session.MediaSessionService" />
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
+        </service>
+
+        <!-- ポモドーロタイマーの時間を見張るサービス -->
+        <service
+            android:name=".TimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="ポモドーロタイマー（作業・休憩の時間を計り、終わったら知らせる）" />
         </service>
 
         <!-- ダウンロードした更新用 APK をインストール画面に渡す -->
