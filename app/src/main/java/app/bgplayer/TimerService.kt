@@ -254,9 +254,14 @@ class TimerService : Service() {
                     return
                 }
                 withController { c ->
-                    // もう曲が流れていれば、別の曲には変えずにそのまま流す（音量だけ合わせる）
+                    // もう曲が流れていれば、別の曲には変えずにそのまま流す（音量だけ合わせる）。
+                    // 自分で選んだ曲が一時停止しているときも、その曲から続けて流す
                     if (c.isPlaying && c.mediaItemCount > 0) fadeTo(c, m.volume / 100f, 1200)
-                    else applyPhaseMusic()
+                    else if (c.mediaItemCount > 0 && Prefs.queueKey(this).isEmpty()) {
+                        c.volume = 0f
+                        c.play()
+                        fadeTo(c, m.volume / 100f, 1200)
+                    } else applyPhaseMusic()
                 }
             }
             M_PHASE -> {

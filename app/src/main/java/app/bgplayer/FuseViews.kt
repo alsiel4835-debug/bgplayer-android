@@ -52,6 +52,9 @@ abstract class FuseView(context: Context) : View(context) {
         set(v) { if (field != v) { field = v; invalidate() } }
     var side = "A"
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** 横向きのカセットなど、枠いっぱいに描くとき */
+    var fill = false
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     /** 回る部品の角度（度） */
     protected var angle = 0f
@@ -199,70 +202,83 @@ class RingFuseView(context: Context) : FuseView(context) {
 }
 
 /**
- * 融合5 数字の中にジャケット：残り時間の大きな数字（分と秒の2段）を、今の曲のジャケットで塗る。
- * 動く部分がないので、数字が変わったときだけ描き直す。
+ * 融合5 数字：ぼかしたジャケットの背景（画面の側で敷く）の上に、すりガラスのカードと大きな白い数字。
+ * カードの下の線は、タイマーの経過。動く部分がないので、数字が変わったときだけ描き直す。
  */
 class TypeFuseView(context: Context) : FuseView(context) {
     override val spins = false
-    private val m = Matrix()
-    private val rect = RectF()
+    private val card = RectF()
+    private val bar = RectF()
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
         textAlign = Paint.Align.CENTER
-        letterSpacing = -0.04f
+        letterSpacing = -0.02f
+        color = 0xF7FFFFFF.toInt()
     }
-    private var shader: BitmapShader? = null
-    private var shaderFor: Bitmap? = null
-
-    override fun artChanged() { shader = null }
+    private val shine = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var shineH = -1f
 
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+        val r = dp(28f)
+        card.set(dp(2f), dp(2f), w - dp(2f), h - dp(2f))
+        // すりガラス：白をうすく重ね、上の方だけ少し明るくする
+        p.style = Paint.Style.FILL
+        p.color = 0x1FFFFFFF
+        c.drawRoundRect(card, r, r, p)
+        if (shineH != h) {
+            shine.shader = android.graphics.LinearGradient(0f, card.top, 0f, card.top + h * 0.5f,
+                0x24FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
+            shineH = h
+        }
+        c.drawRoundRect(card, r, r, shine)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = dp(1.2f)
+        p.color = 0x4DFFFFFF
+        c.drawRoundRect(card, r, r, p)
+
+        // 大きな数字（分と秒の2段）
         val parts = timeText.split(":")
         val top = parts.getOrElse(0) { "00" }.padStart(2, '0')
         val bottom = parts.getOrElse(1) { "00" }
-        // 横幅と高さの両方に収まる文字の大きさ
+        val padX = dp(18f)
+        val barH = dp(5f)
+        val innerW = card.width() - padX * 2f
+        val innerH = card.height() - dp(36f) - barH
         text.textSize = 100f
         val wide = max(text.measureText(top), text.measureText(bottom))
         val capRatio = 0.72f
-        val gapRatio = 0.10f
-        val byW = 100f * (w * 0.94f) / wide
-        val byH = h * 0.94f / (capRatio * 2f + gapRatio)
-        val size = min(byW, byH)
+        val gapRatio = 0.14f
+        val size = min(100f * innerW * 0.96f / wide, innerH * 0.96f / (capRatio * 2f + gapRatio))
         text.textSize = size
         val cap = size * capRatio
         val gap = size * gapRatio
         val blockH = cap * 2f + gap
-        val y0 = (h - blockH) / 2f
-        val base1 = y0 + cap
-        val base2 = base1 + gap + cap
+        val y0 = card.top + dp(14f) + (innerH - blockH) / 2f
+        text.setShadowLayer(dp(10f), 0f, dp(2f), 0x40000000)
+        c.drawText(top, w / 2f, y0 + cap, text)
+        c.drawText(bottom, w / 2f, y0 + cap * 2f + gap, text)
+        text.clearShadowLayer()
 
-        val pic = picture()
-        if (pic != null) {
-            if (shader == null || shaderFor !== pic) {
-                shader = BitmapShader(pic, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
-                shaderFor = pic
-            }
-            val bw = min(w, wide * size / 100f)
-            rect.set(w / 2f - bw / 2f, y0, w / 2f + bw / 2f, y0 + blockH)
-            coverMatrix(pic, rect, m)
-            shader?.setLocalMatrix(m)
-            text.shader = shader
-        } else {
-            text.shader = null
-            text.color = accent
+        // タイマーの経過
+        bar.set(card.left + padX, card.bottom - dp(18f) - barH, card.right - padX, card.bottom - dp(18f))
+        p.style = Paint.Style.FILL
+        p.color = 0x33FFFFFF
+        c.drawRoundRect(bar, barH / 2f, barH / 2f, p)
+        if (timerFrac > 0f) {
+            p.color = accent
+            val right = bar.left + bar.width() * timerFrac
+            c.drawRoundRect(bar.left, bar.top, max(bar.left + barH, right), bar.bottom, barH / 2f, barH / 2f, p)
         }
-        c.drawText(top, w / 2f, base1, text)
-        c.drawText(bottom, w / 2f, base2, text)
-        text.shader = null
     }
 }
 
 /**
- * 融合6 カセットのテープ量：左のリールに巻かれたテープが残り時間、右に巻き取られるほど休憩が近い。
- * ラベルの帯は今の曲のジャケット、真ん中の小窓に残り時間。リールは曲が流れている間だけ回る。
+ * 融合6 カセット：ラベル全体に今の曲のジャケットを敷き、その上に小窓とリール。
+ * 左のリールに巻かれたテープが残り時間で、右に巻き取られるほど休憩が近い。休憩中はB面。
+ * fill のとき（横向き）は、画面いっぱいがカセットになり、上の帯と下の段に操作を重ねる。
  */
 class TapeFuseView(context: Context) : FuseView(context) {
     override val degPerMs = 360f / 2400f
@@ -283,45 +299,61 @@ class TapeFuseView(context: Context) : FuseView(context) {
 
     override fun artChanged() { shader = null }
 
+    /** 横向きで、上の帯（タイマーの操作を重ねる所）と下の段（曲の操作を重ねる所）の高さ */
+    val stripDp = 60f
+    val bottomDp = 84f
+
     override fun onDraw(c: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
         step()
-        // 本体の大きさ（横：縦＝1.55：1）
-        val bw = min(w * 0.98f, h * 1.55f)
-        val bh = bw / 1.55f
-        body.set((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f)
-        val u = bw / 350f
+        val radius: Float
+        val stripH: Float
+        val bottomBand: Float
+        if (fill) {
+            body.set(dp(6f), dp(6f), w - dp(6f), h - dp(6f))
+            radius = dp(22f)
+            label.set(body.left + dp(12f), body.top + dp(12f), body.right - dp(12f), body.bottom - dp(bottomDp))
+            stripH = dp(stripDp)
+            bottomBand = dp(bottomDp)
+        } else {
+            val bw = min(w * 0.98f, h * 1.55f)
+            val bh = bw / 1.55f
+            body.set((w - bw) / 2f, (h - bh) / 2f, (w + bw) / 2f, (h + bh) / 2f)
+            val u = bw / 350f
+            radius = 18f * u
+            label.set(body.left + 18f * u, body.top + 16f * u, body.right - 18f * u, body.bottom - 60f * u)
+            stripH = 36f * u
+            bottomBand = 60f * u
+        }
         p.style = Paint.Style.FILL
         p.color = 0xFF2E2C33.toInt()
-        c.drawRoundRect(body, 18f * u, 18f * u, p)
+        c.drawRoundRect(body, radius, radius, p)
         p.style = Paint.Style.STROKE
-        p.strokeWidth = 2f * u
+        p.strokeWidth = dp(1.5f)
         p.color = 0xFF3C3A42.toInt()
-        c.drawRoundRect(body, 18f * u, 18f * u, p)
+        c.drawRoundRect(body, radius, radius, p)
 
-        // 下の台形
+        // 下の台形（たて向きのとき）。横向きはここに曲の操作が重なる
         p.style = Paint.Style.FILL
-        p.color = 0xFF3A3840.toInt()
-        path.reset()
-        path.moveTo(body.left + 98f * u, body.bottom - 40f * u)
-        path.lineTo(body.right - 98f * u, body.bottom - 40f * u)
-        path.lineTo(body.right - 84f * u, body.bottom)
-        path.lineTo(body.left + 84f * u, body.bottom)
-        path.close()
-        c.drawPath(path, p)
+        if (!fill) {
+            p.color = 0xFF3A3840.toInt()
+            val bw = body.width()
+            path.reset()
+            path.moveTo(body.left + bw * 0.28f, body.bottom - bottomBand * 0.66f)
+            path.lineTo(body.right - bw * 0.28f, body.bottom - bottomBand * 0.66f)
+            path.lineTo(body.right - bw * 0.24f, body.bottom)
+            path.lineTo(body.left + bw * 0.24f, body.bottom)
+            path.close()
+            c.drawPath(path, p)
+        }
 
-        // ラベル
-        label.set(body.left + 18f * u, body.top + 16f * u, body.right - 18f * u, body.top + 166f * u)
-        p.color = 0xFFEFE8DA.toInt()
-        c.drawRoundRect(label, 10f * u, 10f * u, p)
-
-        // ラベルの帯：ジャケットを横長に切り出して敷き、その上に曲名
-        strip.set(label.left, label.top, label.right, label.top + 36f * u)
+        // ラベル：ジャケットを全体に敷く
+        val lr = radius * 0.55f
         c.save()
         path.reset()
-        path.addRoundRect(strip, floatArrayOf(10f * u, 10f * u, 10f * u, 10f * u, 0f, 0f, 0f, 0f), Path.Direction.CW)
+        path.addRoundRect(label, lr, lr, Path.Direction.CW)
         c.clipPath(path)
         val pic = picture()
         if (pic != null) {
@@ -329,57 +361,77 @@ class TapeFuseView(context: Context) : FuseView(context) {
                 shader = BitmapShader(pic, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                 shaderFor = pic
             }
-            coverMatrix(pic, strip, m)
+            coverMatrix(pic, label, m)
             shader?.setLocalMatrix(m)
             bmpPaint.shader = shader
-            c.drawRect(strip, bmpPaint)
+            c.drawRect(label, bmpPaint)
             bmpPaint.shader = null
-            p.color = 0x73000000
-            c.drawRect(strip, p)
         } else {
-            p.color = accent
-            c.drawRect(strip, p)
+            p.color = 0xFFEFE8DA.toInt()
+            c.drawRect(label, p)
         }
+        // 上の帯（曲名やタイマーの操作を読みやすくする暗い帯）
+        strip.set(label.left, label.top, label.right, label.top + stripH)
+        p.color = 0x9E0F0E12.toInt()
+        c.drawRect(strip, p)
         c.restore()
-        text.color = 0xFFFFFFFF.toInt()
-        text.textSize = 15f * u
-        val ty = strip.centerY() + 5.5f * u
-        c.drawText(side, strip.left + 12f * u, ty, text)
-        val maxW = strip.width() - 44f * u
-        var t = title
-        if (text.measureText(t) > maxW) {
-            while (t.isNotEmpty() && text.measureText("$t…") > maxW) t = t.dropLast(1)
-            t = "$t…"
-        }
-        c.drawText(t, strip.left + 32f * u, ty, text)
 
-        // 窓
-        win.set(label.left + 32f * u, label.top + 52f * u, label.right - 32f * u, label.top + 138f * u)
-        p.color = 0xFF1A1820.toInt()
-        c.drawRoundRect(win, win.height() / 2f, win.height() / 2f, p)
+        if (!fill) {
+            text.color = 0xFFFFFFFF.toInt()
+            text.textSize = stripH * 0.42f
+            val ty = strip.centerY() + text.textSize * 0.36f
+            c.drawText(side, strip.left + stripH * 0.34f, ty, text)
+            val tx = strip.left + stripH * 0.9f
+            val maxW = strip.right - tx - stripH * 0.3f
+            var t = title
+            if (text.measureText(t) > maxW) {
+                while (t.isNotEmpty() && text.measureText("$t…") > maxW) t = t.dropLast(1)
+                t = "$t…"
+            }
+            c.drawText(t, tx, ty, text)
+        } else {
+            // 横向きでは帯の右端に A面・B面 だけ
+            text.color = 0xFFFFFFFF.toInt()
+            text.textSize = dp(13f)
+            text.textAlign = Paint.Align.RIGHT
+            c.drawText(if (side == "A") "A面" else "B面", strip.right - dp(14f), label.bottom - dp(12f), text)
+            text.textAlign = Paint.Align.LEFT
+        }
+
+        // 小窓
+        val aTop = strip.bottom
+        val aBot = label.bottom
+        val winH = min((aBot - aTop) * 0.70f, label.width() * 0.28f)
+        val winW = min(label.width() * 0.70f, winH * 3.1f)
+        val wcx = label.centerX()
+        val wcy = (aTop + aBot) / 2f
+        win.set(wcx - winW / 2f, wcy - winH / 2f, wcx + winW / 2f, wcy + winH / 2f)
+        p.color = 0xE61A1820.toInt()
+        c.drawRoundRect(win, winH / 2f, winH / 2f, p)
 
         // テープの量：左＝残り、右＝過ぎた分（面積が時間に比例するように半径を決める）
-        val cy = win.centerY()
-        val cxL = label.left + label.width() * 0.27f
-        val cxR = label.left + label.width() * 0.73f
-        val r0 = 22f * u
-        val r1 = 56f * u
+        val cxL = win.left + winH * 0.5f
+        val cxR = win.right - winH * 0.5f
+        val r0 = winH * 0.24f
+        val r1 = winH * 0.47f
         val f = 1f - timerFrac
         val rl = sqrt(r0 * r0 + f * (r1 * r1 - r0 * r0))
         val rr = sqrt(r0 * r0 + (1f - f) * (r1 * r1 - r0 * r0))
         p.color = 0xFF4A3426.toInt()
-        c.drawCircle(cxL, cy, rl, p)
-        c.drawCircle(cxR, cy, rr, p)
-        hub(c, cxL, cy, 18f * u)
-        hub(c, cxR, cy, 18f * u)
+        c.drawCircle(cxL, wcy, rl, p)
+        c.drawCircle(cxR, wcy, rr, p)
+        hub(c, cxL, wcy, winH * 0.2f)
+        hub(c, cxR, wcy, winH * 0.2f)
 
         // 残り時間の小窓
-        lcd.set(label.centerX() - 42f * u, cy - 13f * u, label.centerX() + 42f * u, cy + 13f * u)
+        val lw = min(winW - winH * 2.1f, winH * 1.5f)
+        val lh = winH * 0.34f
+        lcd.set(wcx - lw / 2f, wcy - lh / 2f, wcx + lw / 2f, wcy + lh / 2f)
         p.color = 0xFF101014.toInt()
-        c.drawRoundRect(lcd, 4f * u, 4f * u, p)
+        c.drawRoundRect(lcd, lh * 0.18f, lh * 0.18f, p)
         mono.color = accent
-        mono.textSize = 16f * u
-        c.drawText(timeText, lcd.centerX(), lcd.centerY() + 5.5f * u, mono)
+        mono.textSize = lh * 0.66f
+        c.drawText(timeText, lcd.centerX(), lcd.centerY() + mono.textSize * 0.36f, mono)
     }
 
     private fun hub(c: Canvas, cx: Float, cy: Float, r: Float) {
