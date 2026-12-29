@@ -20,6 +20,8 @@ object Prefs {
     /** いま流している曲の並び（すべての曲／どのプレイリストか） */
     fun queueName(c: Context): String = sp(c).getString("queueName", "") ?: ""
     fun queueList(c: Context): Long = sp(c).getLong("queueList", -1L)
-    fun setQueue(c: Context, name: String, listId: Long) =
-        sp(c).edit().putString("queueName", name).putLong("queueList", listId).apply()
+    /** タイマーが流している曲の並びの目印（"timer:all" など）。手で選んだときは空 */
+    fun queueKey(c: Context): String = sp(c).getString("queueKey", "") ?: ""
+    fun setQueue(c: Context, name: String, listId: Long, key: String = "") =
+        sp(c).edit().putString("queueName", name).putLong("queueList", listId).putString("queueKey", key).apply()
 }

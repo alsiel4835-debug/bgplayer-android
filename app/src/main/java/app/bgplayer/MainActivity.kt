@@ -41,7 +41,7 @@ import androidx.media3.common.Player
 
 class MainActivity : ControllerActivity() {
     private enum class Tab(val label: String, val icon: Icon) {
-        NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), LISTS("プレイリスト", Icon.PLAYLIST), SETTINGS("設定", Icon.GEAR)
+        NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), LISTS("プレイリスト", Icon.PLAYLIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
     }
 
     private enum class LS { HOME, DETAIL, PICK }
@@ -101,6 +101,23 @@ class MainActivity : ControllerActivity() {
     private var delBtn: TextView? = null
     private var detailEntries: List<Pair<Entry, Song>> = emptyList()
 
+    // タイマータブの部品
+    private var tsSettings = false
+    private var tmMM: TextView? = null
+    private var tmSS: TextView? = null
+    private var tmDigits: View? = null
+    private var tmCards: List<View> = emptyList()
+    private var tmColon: List<View> = emptyList()
+    private var tmTicks: List<View> = emptyList()
+    private var tmInfo: TextView? = null
+    private var tmCycle: TextView? = null
+    private var tmModes: List<TextView> = emptyList()
+    private var tmBtn: TextView? = null
+    private var tmNote: ImageView? = null
+    private var tmSong: TextView? = null
+    private var tmMusic: TextView? = null
+    private var tmToday: TextView? = null
+
     private var lastMediaId: String? = null
     private var shownPlaying: Boolean? = null
     private var miniPlaying: Boolean? = null
@@ -136,11 +153,21 @@ class MainActivity : ControllerActivity() {
             curListId = s.getLong("list", -1L)
             query = s.getString("q", "") ?: ""
         }
+        if (intent?.getStringExtra("tab") == "TIMER") tab = Tab.TIMER
         lists = PlaylistStore.load(this)
         land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         buildShell()
         showTab(tab)
         askPermissions()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra("tab") == "TIMER") {
+            tsSettings = false
+            showTab(Tab.TIMER)
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -284,6 +311,7 @@ class MainActivity : ControllerActivity() {
             Tab.NOW -> buildNow()
             Tab.SONGS -> buildSongs()
             Tab.LISTS -> buildLists()
+            Tab.TIMER -> buildTimer()
             Tab.SETTINGS -> buildSettings()
         }
         body.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -298,12 +326,19 @@ class MainActivity : ControllerActivity() {
         seek = null; tCur = null; tDur = null; playBtn = null; shufBtn = null; repBtn = null
         nextRow = null; nextTitle = null; nextLen = null
         listAdapter = null; pickConfirm = null; delBtn = null
+        tmMM = null; tmSS = null; tmDigits = null; tmCards = emptyList(); tmColon = emptyList(); tmTicks = emptyList()
+        tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
         delArmed = false
     }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (tab == Tab.TIMER && tsSettings) {
+            tsSettings = false
+            showTab(Tab.TIMER)
+            return
+        }
         if (tab == Tab.LISTS && ls != LS.HOME) {
             ls = if (ls == LS.PICK && findList(curListId) != null) LS.DETAIL else LS.HOME
             showTab(Tab.LISTS)
@@ -930,6 +965,8 @@ class MainActivity : ControllerActivity() {
         }
         if (items.isEmpty()) return
         Prefs.setQueue(this, name, listId)
+        // タイマーが音量を変えたままなら、手で選んだときは元の音量に戻す
+        if (!Pomodoro.running && c.volume < 1f) c.volume = 1f
         c.setMediaItems(items.map { it.toMediaItem() }, index.coerceIn(0, items.size - 1), 0L)
         c.prepare()
         c.play()
@@ -1350,6 +1387,410 @@ class MainActivity : ControllerActivity() {
             }
             .setNegativeButton("キャンセル", null)
             .show()
+    }
+
+    // ───────────────────────── タイマータブ（ポモドーロ）
+
+    private val amberWork = 0xFFF4B740.toInt()
+    private val amberBreak = 0xFF6FD3B0.toInt()
+    private fun tAccent() = if (Pomodoro.phase == Pomodoro.Phase.WORK) amberWork else amberBreak
+    private fun tCard() = if (ui.jacket) 0xD91A1C22.toInt() else 0xFF1E1E22.toInt()
+
+    private fun buildTimer(): View {
+        Pomodoro.load(this)
+        if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
+        return if (tsSettings) buildTimerSettings() else buildTimerMain()
+    }
+
+    private fun digitCard(sizeSp: Float, heightDp: Float): Pair<FrameLayout, TextView> {
+        val t = TextView(this).apply {
+            textSize = sizeSp
+            setTextColor(0xFFF4F1EA.toInt())
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            letterSpacing = 0.02f
+        }
+        val f = FrameLayout(this).apply {
+            background = roundRect(tCard(), pxf(18f))
+            minimumHeight = px(heightDp)
+            addView(t, FrameLayout.LayoutParams(MATCH, MATCH, Gravity.CENTER))
+        }
+        return f to t
+    }
+
+    private fun buildTimerMain(): View {
+        // 時間の表示（めくらない大きな数字のカード）と、経過の目盛り
+        val digits = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val (cm, tm) = digitCard(if (land) 92f else 108f, if (land) 150f else 170f)
+        val (cs, ts) = digitCard(if (land) 92f else 108f, if (land) 150f else 170f)
+        tmMM = tm; tmSS = ts; tmCards = listOf(cm, cs)
+        digits.addView(cm, lin(0, px(if (land) 150f else 170f), 1f))
+        val colon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            val d1 = View(this@MainActivity); val d2 = View(this@MainActivity)
+            addView(d1, lin(px(10f), px(10f)).apply { bottomMargin = px(22f) })
+            addView(d2, lin(px(10f), px(10f)))
+            tmColon = listOf(d1, d2)
+        }
+        digits.addView(colon, lin(px(28f), MATCH))
+        digits.addView(cs, lin(0, px(if (land) 150f else 170f), 1f))
+        digits.contentDescription = "残り時間"
+        tmDigits = digits
+
+        val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        tmTicks = (0 until 20).map {
+            View(this).also { v -> ticks.addView(v, lin(0, px(20f), 1f).apply { if (it > 0) marginStart = px(4f) }) }
+        }
+        val infoRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tmInfo = tv(12.5f, ui.mute).also { infoRow.addView(it, lin(0, WRAP, 1f)) }
+        tmCycle = tv(12.5f, ui.mute).also { infoRow.addView(it) }
+
+        val clock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(digits, lin(MATCH, WRAP))
+            addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(22f) })
+            addView(infoRow, lin(MATCH, WRAP).apply { topMargin = px(8f) })
+        }
+
+        // 作業／休憩の切り替え
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tmModes = Pomodoro.Phase.values().map { p ->
+            TextView(this).apply {
+                text = p.label
+                textSize = 14f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                minHeight = px(44f)
+                setOnClickListener {
+                    val was = Pomodoro.running
+                    Pomodoro.setPhase(this@MainActivity, p)
+                    TimerService.sync(this@MainActivity, if (was) TimerService.M_PAUSE else TimerService.M_NONE)
+                    refreshTimer()
+                }
+            }.also { v -> modes.addView(v, lin(0, WRAP, 1f).apply { if (p.ordinal > 0) marginStart = px(8f) }) }
+        }
+
+        // 操作ボタン
+        val ctrl = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun side(label: String, on: () -> Unit) = TextView(this).apply {
+            text = label
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(ui.ink)
+            typeface = Typeface.DEFAULT_BOLD
+            background = pressable(roundRect(tCard(), pxf(16f), px(1f), 0xFF3A3A40.toInt()), pxf(16f))
+            setOnClickListener { on() }
+        }
+        ctrl.addView(side("リセット") { timerReset() }, lin(0, px(64f), 1f))
+        tmBtn = TextView(this).apply {
+            textSize = 19f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF121214.toInt())
+            typeface = Typeface.DEFAULT_BOLD
+            setOnClickListener { timerToggle() }
+        }
+        ctrl.addView(tmBtn, lin(0, px(64f), 1.7f).apply { marginStart = px(10f); marginEnd = px(10f) })
+        ctrl.addView(side("スキップ") { timerSkip() }, lin(0, px(64f), 1f))
+
+        // いま流れている曲と、この時間の曲の設定
+        val music = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(14f), px(12f), px(14f), px(12f))
+            background = pressable(roundRect(tCard(), pxf(16f)), pxf(16f))
+            contentDescription = "曲と時間の設定を開く"
+            setOnClickListener { tsSettings = true; showTab(Tab.TIMER) }
+        }
+        val songRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tmNote = ImageView(this).also { songRow.addView(it, lin(px(20f), px(20f))) }
+        tmSong = tv(14.5f, ui.ink, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        songRow.addView(tmSong, lin(0, WRAP, 1f).apply { marginStart = px(10f) })
+        music.addView(songRow)
+        tmMusic = tv(12.5f, ui.mute).apply { maxLines = 2 }
+        music.addView(tmMusic, lin(MATCH, WRAP).apply { topMargin = px(6f) })
+
+        // 記録（今日と直近7日）
+        val hist = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(14f), px(12f), px(14f), px(12f))
+            background = roundRect(tCard(), pxf(16f))
+        }
+        val (n, m) = Pomodoro.today(this)
+        hist.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(tv(13f, ui.mute, bold = true).apply { text = "記録" }, lin(0, WRAP, 1f))
+            addView(tv(13f, ui.ink).apply { text = "今日 ${n}回 · ${m / 60}時間${m % 60}分" })
+        })
+        val week = Pomodoro.week(this)
+        val top = maxOf(1, week.maxOf { it.second })
+        val bars = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+        week.forEachIndexed { i, (label, cnt) ->
+            val colv = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                contentDescription = "${label}曜 ${cnt}回"
+            }
+            colv.addView(tv(10.5f, ui.mute).apply { text = if (cnt > 0) "$cnt" else ""; gravity = Gravity.CENTER })
+            colv.addView(View(this).apply {
+                background = roundRect(if (i == 6) amberWork else 0xFF4A4A52.toInt(), pxf(4f))
+            }, lin(px(18f), px(4f + 40f * cnt / top)))
+            colv.addView(tv(11f, if (i == 6) ui.ink else ui.mute).apply { text = label; gravity = Gravity.CENTER })
+            bars.addView(colv, lin(0, px(78f), 1f))
+        }
+        hist.addView(bars, lin(MATCH, WRAP).apply { topMargin = px(8f) })
+
+        val setBtn = pill("曲と時間の設定", false, 44f) { tsSettings = true; showTab(Tab.TIMER) }
+
+        tmToday = chip("")
+        val head = header("タイマー", tmToday)
+
+        val view: View = if (land) {
+            val right = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, px(16f), px(60f))
+                addView(head)
+                addView(modes, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, 0, px(12f)) })
+                addView(ctrl, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, 0, px(12f)) })
+                addView(music, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, 0, px(12f)) })
+                addView(hist, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, 0, px(12f)) })
+                addView(setBtn, lin(WRAP, WRAP).apply { marginStart = px(16f) })
+            }
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(FrameLayout(this@MainActivity).apply {
+                    setPadding(px(24f), px(12f), px(8f), px(52f))
+                    addView(clock, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
+                }, lin(0, MATCH, 1f))
+                addView(ScrollView(this@MainActivity).apply { addView(right) }, lin(0, MATCH, 1f))
+            }
+        } else {
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, 0, px(20f))
+                addView(head)
+                addView(modes, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(18f)) })
+                addView(clock, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(20f)) })
+                addView(ctrl, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(14f)) })
+                addView(music, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(12f)) })
+                addView(hist, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(12f)) })
+                addView(setBtn, lin(WRAP, WRAP).apply { marginStart = px(16f) })
+            }
+            ScrollView(this).apply { addView(col) }
+        }
+        refreshTimer()
+        return view
+    }
+
+    private fun srcLabel(src: String): String = when {
+        src == "all" -> "すべての曲"
+        src == "none" -> "曲を流さない"
+        src.startsWith("list:") -> findList(src.removePrefix("list:").toLongOrNull() ?: -1L)?.let { "プレイリスト「${it.name}」" } ?: "（消えたプレイリスト）"
+        else -> src
+    }
+
+    private fun refreshTimer() {
+        val mm = tmMM ?: return
+        Pomodoro.load(this)
+        val left = Pomodoro.remaining(this)
+        val total = Pomodoro.total(this)
+        val secs = (left + 999) / 1000
+        mm.text = String.format("%02d", secs / 60)
+        tmSS?.text = String.format("%02d", secs % 60)
+        tmDigits?.contentDescription = "残り ${secs / 60}分${secs % 60}秒"
+        val acc = tAccent()
+        val frac = if (total > 0) 1f - left.toFloat() / total else 0f
+        val lit = (frac * 20).toInt().coerceIn(0, 20)
+        tmTicks.forEachIndexed { i, v -> v.background = roundRect(if (i < lit) acc else 0xFF3A3A40.toInt(), pxf(3f)) }
+        tmColon.forEach { it.background = oval(acc) }
+        val p = Pomodoro.phase
+        tmInfo?.text = "${p.label} ${Pomodoro.minutes(this, p)}分 · ${(frac * 100).toInt()}% 経過"
+        val cyc = Pomodoro.cycles(this)
+        tmCycle?.text = if (p == Pomodoro.Phase.WORK) "${cyc}回中 ${Pomodoro.cycle + 1}回目" else "長い休憩まで あと${maxOf(0, cyc - Pomodoro.cycle)}回"
+        tmModes.forEachIndexed { i, v ->
+            val on = Pomodoro.Phase.values()[i] == p
+            v.setTextColor(if (on) acc else ui.mute)
+            v.background = pressable(roundRect(if (on) tCard() else 0, pxf(12f), px(1f), if (on) acc else 0xFF3A3A40.toInt()), pxf(12f))
+        }
+        tmBtn?.apply {
+            text = if (Pomodoro.running) "一時停止" else if (Pomodoro.fresh(this@MainActivity)) "開始" else "再開"
+            background = pressable(roundRect(acc, pxf(16f)), pxf(16f))
+        }
+        val (n, m) = Pomodoro.today(this)
+        tmToday?.text = "今日 ${n}回"
+        tmToday?.contentDescription = "今日 ${n}回 ${m}分"
+        tmNote?.setImageDrawable(IconDrawable(Icon.NOTE, acc))
+        val c = controller
+        val title = c?.mediaMetadata?.title
+        tmSong?.text = if (c != null && title != null && c.mediaItemCount > 0) {
+            val a = c.mediaMetadata.artist
+            if (a.isNullOrEmpty()) title else "$title — $a"
+        } else "曲は流れていません"
+        val mu = Pomodoro.music(this, p)
+        tmMusic?.text = "${if (p == Pomodoro.Phase.WORK) "作業中" else "休憩中"}の曲：${srcLabel(mu.src)}" +
+            if (mu.src == "none") "" else " · ${if (mu.shuffle) "ランダム" else "順番"} · 音量${mu.volume}%"
+    }
+
+    private fun timerToggle() {
+        Pomodoro.load(this)
+        if (Pomodoro.running) {
+            Pomodoro.pause(this)
+            TimerService.sync(this, TimerService.M_PAUSE)
+        } else {
+            val fresh = Pomodoro.fresh(this)
+            Pomodoro.start(this)
+            TimerService.sync(this, if (fresh) TimerService.M_PHASE else TimerService.M_RESUME)
+        }
+        refreshTimer()
+    }
+
+    private fun timerReset() {
+        Pomodoro.reset(this)
+        if (TimerService.alive) TimerService.sync(this, TimerService.M_RESTORE)
+        else controller?.let { if (it.volume < 1f) it.volume = 1f }
+        refreshTimer()
+    }
+
+    private fun timerSkip() {
+        val was = Pomodoro.running
+        Pomodoro.advance(this, completed = false, keepRunning = was)
+        TimerService.sync(this, if (was) TimerService.M_PHASE else TimerService.M_NONE)
+        refreshTimer()
+    }
+
+    private fun mkSwitch(label: String, on: Boolean, change: (Boolean) -> Unit) = Switch(this).apply {
+        text = label
+        textSize = 15f
+        setTextColor(ui.ink)
+        isChecked = on
+        thumbTintList = ColorStateList.valueOf(if (on) amberWork else 0xFFDDDDDD.toInt())
+        trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+        setPadding(px(4f), px(8f), px(4f), px(8f))
+        setOnCheckedChangeListener { b, v ->
+            (b as Switch).thumbTintList = ColorStateList.valueOf(if (v) amberWork else 0xFFDDDDDD.toInt())
+            change(v)
+        }
+    }
+
+    private fun buildTimerSettings(): View {
+        val scroll = ScrollView(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20f), px(12f), px(20f), px(if (land) 60f else 28f)) }
+        scroll.addView(col)
+        col.addView(tv(14f, ui.mute).apply {
+            text = "← タイマー"
+            minHeight = px(44f)
+            gravity = Gravity.CENTER_VERTICAL
+            background = pressable(null, pxf(12f))
+            setOnClickListener { tsSettings = false; showTab(Tab.TIMER) }
+        })
+        col.addView(tv(26f, ui.ink, black = true).apply { text = "曲と時間の設定" })
+        fun section(t: String) = col.addView(tv(13f, ui.mute, bold = true).apply {
+            text = t
+            setPadding(0, px(22f), 0, px(6f))
+        })
+
+        fun stepper(label: String, get: () -> Int, set: (Int) -> Unit, min: Int, max: Int, step: Int, unit: String) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; minimumHeight = px(52f) }
+            row.addView(tv(15f, ui.ink).apply { text = label }, lin(0, WRAP, 1f))
+            val value = tv(17f, ui.ink, bold = true).apply { gravity = Gravity.CENTER; text = "${get()}$unit" }
+            fun btn(sign: String, d: Int) = TextView(this).apply {
+                text = sign
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(ui.ink)
+                background = pressable(roundRect(tCard(), pxf(22f), px(1f), 0xFF3A3A40.toInt()), pxf(22f))
+                contentDescription = "$label を${if (d > 0) "増やす" else "減らす"}"
+                setOnClickListener {
+                    val v = (get() + d).coerceIn(min, max)
+                    set(v)
+                    value.text = "$v$unit"
+                }
+            }
+            row.addView(btn("−", -step), lin(px(44f), px(44f)))
+            row.addView(value, lin(px(72f), WRAP))
+            row.addView(btn("＋", step), lin(px(44f), px(44f)))
+            col.addView(row)
+        }
+
+        section("時間")
+        stepper("作業", { Pomodoro.minutes(this, Pomodoro.Phase.WORK) }, { Pomodoro.setMinutes(this, Pomodoro.Phase.WORK, it) }, 5, 90, 5, "分")
+        stepper("休憩", { Pomodoro.minutes(this, Pomodoro.Phase.SHORT) }, { Pomodoro.setMinutes(this, Pomodoro.Phase.SHORT, it) }, 1, 30, 1, "分")
+        stepper("長い休憩", { Pomodoro.minutes(this, Pomodoro.Phase.LONG) }, { Pomodoro.setMinutes(this, Pomodoro.Phase.LONG, it) }, 5, 60, 5, "分")
+        stepper("長い休憩までの回数", { Pomodoro.cycles(this) }, { Pomodoro.setCycles(this, it) }, 2, 8, 1, "回")
+        col.addView(tv(12.5f, ui.mute).apply {
+            text = "動いている途中で変えた時間は、次の回から使われます。"
+            setPadding(0, px(4f), 0, 0)
+        })
+
+        fun musicBlock(p: Pomodoro.Phase) {
+            var m = Pomodoro.music(this, p)
+            val srcRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = px(52f)
+                background = pressable(null, pxf(12f))
+            }
+            srcRow.addView(tv(15f, ui.ink).apply { text = "流す曲" }, lin(0, WRAP, 1f))
+            val srcVal = tv(14f, amberWork, bold = true).apply { text = srcLabel(m.src) + "  ›"; maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+            srcRow.addView(srcVal, lin(0, WRAP, 1.4f).apply { marginStart = px(8f) })
+            srcRow.contentDescription = "流す曲：${srcLabel(m.src)}"
+            srcRow.setOnClickListener {
+                val keys = listOf("all") + lists.map { "list:${it.id}" } + "none"
+                AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    .setTitle("${if (p == Pomodoro.Phase.WORK) "作業中" else "休憩中"}に流す曲")
+                    .setItems(keys.map { srcLabel(it) }.toTypedArray()) { _, which ->
+                        m = Pomodoro.Music(keys[which], m.shuffle, m.volume)
+                        Pomodoro.setMusic(this, p, m)
+                        srcVal.text = srcLabel(m.src) + "  ›"
+                        srcRow.contentDescription = "流す曲：${srcLabel(m.src)}"
+                    }
+                    .setNegativeButton("キャンセル", null)
+                    .show()
+            }
+            col.addView(srcRow)
+            col.addView(mkSwitch("ランダムに流す", m.shuffle) { v ->
+                m = Pomodoro.Music(m.src, v, m.volume)
+                Pomodoro.setMusic(this, p, m)
+            })
+            val volLabel = tv(15f, ui.ink).apply { text = "音量 ${m.volume}%"; setPadding(0, px(8f), 0, 0) }
+            col.addView(volLabel)
+            col.addView(SeekBar(this).apply {
+                max = 100
+                progress = m.volume
+                progressTintList = ColorStateList.valueOf(amberWork)
+                thumbTintList = ColorStateList.valueOf(amberWork)
+                progressBackgroundTintList = ColorStateList.valueOf(0xFF4A4A52.toInt())
+                contentDescription = "音量"
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar, v: Int, fromUser: Boolean) { volLabel.text = "音量 $v%" }
+                    override fun onStartTrackingTouch(s: SeekBar) {}
+                    override fun onStopTrackingTouch(s: SeekBar) {
+                        m = Pomodoro.Music(m.src, m.shuffle, s.progress)
+                        Pomodoro.setMusic(this@MainActivity, p, m)
+                        // 今がその時間で動いているなら、すぐ音量を変える
+                        val now = Pomodoro.phase
+                        val same = (now == Pomodoro.Phase.WORK) == (p == Pomodoro.Phase.WORK)
+                        if (Pomodoro.running && same) controller?.volume = s.progress / 100f
+                    }
+                })
+            }, lin(MATCH, px(40f)))
+        }
+
+        section("作業中の曲")
+        musicBlock(Pomodoro.Phase.WORK)
+        section("休憩中の曲（長い休憩も同じ）")
+        musicBlock(Pomodoro.Phase.SHORT)
+
+        section("そのほか")
+        col.addView(mkSwitch("終わったら自動で次へ進む", Pomodoro.auto(this)) { Pomodoro.setAuto(this, it) })
+        col.addView(mkSwitch("時間になったら知らせる（音・バイブ）", Pomodoro.alert(this)) { Pomodoro.setAlert(this, it) })
+        col.addView(tv(12.5f, ui.mute).apply {
+            text = "曲は、作業と休憩が切り替わるときに、数秒かけて音量を変えながら切り替わります。タイマーを止めると曲も止まります。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(0, px(10f), 0, 0)
+        })
+        return scroll
     }
 
     // ───────────────────────── 設定タブ
@@ -1773,6 +2214,7 @@ class MainActivity : ControllerActivity() {
     }
 
     override fun onTick() {
+        if (tab == Tab.TIMER) refreshTimer()
         val c = controller ?: return
         val dur = c.duration
         val pos = c.currentPosition
