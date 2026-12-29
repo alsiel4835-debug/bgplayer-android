@@ -59,6 +59,7 @@ class MainActivity : ControllerActivity() {
     private lateinit var tabBar: LinearLayout
     private var handle: ImageView? = null
     private var land = false
+    private var mix = false // 1+4 ミックス（ジャケット色の背景＋ジャケットの後ろで回る半透明のレコード）
     private val hideBar = Runnable { setBarShown(false) }
 
     private var tab = Tab.NOW
@@ -123,7 +124,9 @@ class MainActivity : ControllerActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        ui = if (Prefs.look(this) == Looks.JACKET) Looks.jacket else Looks.record
+        val look = Prefs.look(this)
+        mix = look == Looks.MIX
+        ui = if (look == Looks.JACKET || mix) Looks.jacket else Looks.record
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
@@ -425,7 +428,12 @@ class MainActivity : ControllerActivity() {
                 addView(tt, lin(0, MATCH, 1f))
             }
         }
-        val artView: View = if (ui.jacket) {
+        val artView: View = if (mix) {
+            TurntableView(this, ui.accent, sleeve = true).also {
+                turntable = it
+                it.contentDescription = "ジャケットと、後ろで回るレコード"
+            }
+        } else if (ui.jacket) {
             ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 outlineProvider = roundOutline(pxf(24f))
@@ -436,7 +444,9 @@ class MainActivity : ControllerActivity() {
         } else {
             TurntableView(this, ui.accent).also { turntable = it }
         }
-        val box = SquareBox(this).apply {
+        val box = if (mix) FrameLayout(this).apply {
+            addView(artView, FrameLayout.LayoutParams(MATCH, MATCH))
+        } else SquareBox(this).apply {
             clipToPadding = false
             clipChildren = false
             addView(artView, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
@@ -634,6 +644,7 @@ class MainActivity : ControllerActivity() {
 
     private fun applyArtToViews() {
         val a = art
+        turntable?.fallback = if (mix) Art.scene(sceneIndex(artSeed), 600) else null
         turntable?.art = a
         jacketArt?.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 600))
         if (ui.jacket) {
@@ -1284,7 +1295,7 @@ class MainActivity : ControllerActivity() {
         section("デザイン")
         val looks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), 0) }
         val cur = Prefs.look(this)
-        listOf(Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色").forEachIndexed { i, (key, label) ->
+        listOf(Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色", Looks.MIX to "1+4 ミックス").forEachIndexed { i, (key, label) ->
             val on = cur == key
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1299,8 +1310,8 @@ class MainActivity : ControllerActivity() {
                     }
                 }
             }
-            card.addView(LookPreview(key == Looks.JACKET), lin(MATCH, px(150f)))
-            card.addView(tv(15f, ui.ink, bold = true).apply {
+            card.addView(LookPreview(key), lin(MATCH, px(120f)))
+            card.addView(tv(13f, ui.ink, bold = true).apply {
                 text = label
                 gravity = Gravity.CENTER
             }, lin(MATCH, WRAP).apply { topMargin = px(8f) })
@@ -1308,7 +1319,7 @@ class MainActivity : ControllerActivity() {
                 text = if (on) "使用中" else "タップで切り替え"
                 gravity = Gravity.CENTER
             })
-            looks.addView(card, lin(0, WRAP, 1f).apply { if (i == 1) marginStart = px(12f) })
+            looks.addView(card, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
         }
         col.addView(looks)
 
@@ -1394,7 +1405,8 @@ class MainActivity : ControllerActivity() {
     }
 
     /** 設定画面のデザイン見本 */
-    private inner class LookPreview(private val jacket: Boolean) : View(this@MainActivity) {
+    private inner class LookPreview(private val key: String) : View(this@MainActivity) {
+        private val jacket = key != Looks.RECORD
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
 
@@ -1408,7 +1420,18 @@ class MainActivity : ControllerActivity() {
                 c.drawRoundRect(r, pxf(12f), pxf(12f), p)
                 p.shader = null
                 val s = h * 0.56f
-                c.drawBitmap(Art.scene(0, 256, 0.14f), null, RectF((w - s) / 2, h * 0.1f, (w + s) / 2, h * 0.1f + s), p)
+                if (key == Looks.MIX) {
+                    // ジャケットの後ろから半透明のレコードがのぞく
+                    val jx = w * 0.5f - s * 0.74f
+                    val rr = s * 0.47f
+                    p.color = 0x96121114.toInt()
+                    c.drawCircle(jx + s, h * 0.1f + s / 2, rr, p)
+                    p.color = 0xD9FF8A5C.toInt()
+                    c.drawCircle(jx + s, h * 0.1f + s / 2, rr * 0.36f, p)
+                    c.drawBitmap(Art.scene(0, 256, 0.14f), null, RectF(jx, h * 0.1f, jx + s, h * 0.1f + s), p)
+                } else {
+                    c.drawBitmap(Art.scene(0, 256, 0.14f), null, RectF((w - s) / 2, h * 0.1f, (w + s) / 2, h * 0.1f + s), p)
+                }
                 p.color = 0x40FFFFFF
                 r.set(w * 0.14f, h * 0.74f, w * 0.86f, h * 0.9f)
                 c.drawRoundRect(r, h * 0.08f, h * 0.08f, p)

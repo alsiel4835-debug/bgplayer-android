@@ -35,6 +35,7 @@ class Colors(
 object Looks {
     const val RECORD = "record"
     const val JACKET = "jacket"
+    const val MIX = "mix"
 
     /** 1 レコード：黒い盤とオレンジのラベル */
     val record = Colors(

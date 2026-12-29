@@ -153,7 +153,13 @@ class SquareBox(context: Context) : FrameLayout(context) {
  * 盤とラベルは一度だけ絵にしておき、あとは角度を変えて描き直すだけなので軽い。
  * 一時停止すると少しずつ減速して止まり、画面が見えていないときは描かない。
  */
-class TurntableView(context: Context, private val accent: Int, private val bleed: Boolean = false) : View(context) {
+class TurntableView(
+    context: Context,
+    private val accent: Int,
+    private val bleed: Boolean = false,
+    /** 1+4 ミックス：ジャケットの後ろから、半透明のレコードが半分はみ出して回る */
+    private val sleeve: Boolean = false
+) : View(context) {
     private val plinth = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24222A.toInt() }
     private val bmp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -164,6 +170,20 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
     private var label: Bitmap? = null
     private var sheenX = -1f
     private var sheenY = -1f
+    private val jRect = RectF()
+    private var jacket: Bitmap? = null
+    private var jacketFor: Bitmap? = null
+    private var jacketSize = 0
+
+    /** ジャケット画像がない曲に使う絵（ミックスで使う） */
+    var fallback: Bitmap? = null
+        set(v) {
+            if (field !== v) {
+                field = v
+                label = null
+                invalidate()
+            }
+        }
 
     var art: Bitmap? = null
         set(v) {
@@ -213,7 +233,19 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
         val px: Float
         val py: Float
         val u: Float // 線の太さなどの基準
-        if (bleed) {
+        if (sleeve) {
+            // ジャケット（左）と、その右端を中心に半分はみ出したレコード（右）が、枠に収まる大きさ
+            val jj = min(w / 1.48f, h * 0.98f)
+            val x0 = (w - jj * 1.48f) / 2f
+            val y0 = (h - jj) / 2f
+            jRect.set(x0, y0, x0 + jj, y0 + jj)
+            cx = x0 + jj
+            cy = y0 + jj / 2f
+            r = jj * 0.47f
+            px = 0f
+            py = 0f
+            u = jj
+        } else if (bleed) {
             // 横向き用：画面の右半分を埋める大きさ。上下は少し画面の外へはみ出す
             cx = w * 0.48f
             cy = h * 0.5f
@@ -249,8 +281,11 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
         ensure(r.toInt())
         c.save()
         c.rotate(angle, cx, cy)
+        bmp.alpha = if (sleeve) 150 else 255 // ミックスでは盤を半透明にして、背景の色を透かす
         grooves?.let { c.drawBitmap(it, cx - grooveR, cy - grooveR, bmp) }
+        bmp.alpha = if (sleeve) 215 else 255
         label?.let { c.drawBitmap(it, cx - it.width / 2f, cy - it.height / 2f, bmp) }
+        bmp.alpha = 255
         c.restore()
 
         // 光の反射は回さない（本物のレコードと同じ）
@@ -269,12 +304,35 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
         c.drawCircle(cx, cy, r * 0.035f, p)
         p.color = 0xFFD9D4DE.toInt()
         c.drawCircle(cx, cy, r * 0.014f, p)
-        drawArm(c, cx, cy, r, px, py, u)
+        if (sleeve) drawJacket(c, u) else drawArm(c, cx, cy, r, px, py, u)
 
         when {
             speed == 0f && arm == armTarget -> last = 0L
             speed == target && arm == armTarget -> postInvalidateDelayed(33) // 回っている間は毎秒30回で十分
             else -> postInvalidateOnAnimation()
+        }
+    }
+
+    /** ミックス：レコードの手前にジャケットを置く（影は少しずらした暗い四角） */
+    private fun drawJacket(c: Canvas, u: Float) {
+        val src = art ?: fallback
+        val size = jRect.width().toInt()
+        if (src != null && size > 0 && (jacket == null || jacketFor !== src || jacketSize != size)) {
+            jacket = Art.rounded(src, size, 0.05f)
+            jacketFor = src
+            jacketSize = size
+        }
+        val rad = u * 0.05f
+        p.style = Paint.Style.FILL
+        p.color = 0x40000000
+        rect.set(jRect.left + u * 0.015f, jRect.top + u * 0.025f, jRect.right + u * 0.015f, jRect.bottom + u * 0.025f)
+        c.drawRoundRect(rect, rad, rad, p)
+        val jb = jacket
+        if (jb != null && src != null) {
+            c.drawBitmap(jb, null, jRect, bmp)
+        } else {
+            p.color = 0x33FFFFFF
+            c.drawRoundRect(jRect, rad, rad, p)
         }
     }
 
@@ -312,7 +370,7 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
             val lp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             lp.color = accent
             cv.drawCircle(lf, lf, lf, lp)
-            val a = art
+            val a = art ?: (if (sleeve) fallback else null)
             if (a != null) {
                 lp.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
                 cv.drawBitmap(a, Art.centerSquare(a), Rect(0, 0, lr * 2, lr * 2), lp)
