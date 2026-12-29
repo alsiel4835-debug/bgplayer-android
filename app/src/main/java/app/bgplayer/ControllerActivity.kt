@@ -72,6 +72,34 @@ abstract class ControllerActivity : Activity() {
         }
     }
 
+    /**
+     * 次の曲へ。並びの最後の曲のときは最初の曲に戻る。
+     * 最後まで流れて止まった（終了した）ときや、エラーで止まったときも、ここから再生し直す。
+     */
+    protected fun skipNext() {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return
+        val stuck = c.playbackState == Player.STATE_ENDED || c.playbackState == Player.STATE_IDLE
+        if (c.hasNextMediaItem()) c.seekToNextMediaItem()
+        else c.seekToDefaultPosition(c.currentTimeline.getFirstWindowIndex(c.shuffleModeEnabled).coerceAtLeast(0))
+        if (stuck) {
+            c.prepare()
+            c.play()
+        }
+    }
+
+    /** 前の曲へ（曲の途中なら頭に戻る）。止まってしまっていたら再生し直す */
+    protected fun skipPrev() {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return
+        val stuck = c.playbackState == Player.STATE_ENDED || c.playbackState == Player.STATE_IDLE
+        c.seekToPrevious()
+        if (stuck) {
+            c.prepare()
+            c.play()
+        }
+    }
+
     protected fun artwork(): Bitmap? {
         val d = controller?.mediaMetadata?.artworkData ?: return null
         return try {

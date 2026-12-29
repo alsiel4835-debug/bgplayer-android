@@ -62,9 +62,9 @@ class LockPlayerActivity : ControllerActivity() {
             textSize = 30f
             setOnClickListener { onClick() }
         }
-        val prev = big("⏮") { controller?.seekToPrevious() }
+        val prev = big("⏮") { skipPrev() }
         play = big("▶") { togglePlay() }
-        val next = big("⏭") { controller?.seekToNext() }
+        val next = big("⏭") { skipNext() }
         for (b in listOf(prev, play, next)) row.addView(b, LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginStart = dp(6); marginEnd = dp(6) })
         root.addView(row)
 

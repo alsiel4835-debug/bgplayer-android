@@ -638,9 +638,9 @@ class MainActivity : ControllerActivity() {
             contentDescription = desc
             setOnClickListener { onClick() }
         }
-        val prevB = pillBtn("前の曲") { controller?.seekToPrevious() }
+        val prevB = pillBtn("前の曲") { skipPrev() }
         val playB = pillBtn("タイマーと曲を開始") { timerToggle() }
-        val nextB = pillBtn("次の曲") { controller?.seekToNext() }
+        val nextB = pillBtn("次の曲") { skipNext() }
         row.addView(prevB, lin(0, px(54f), 1f))
         row.addView(playB, lin(0, px(54f), 1.6f).apply { marginStart = px(10f); marginEnd = px(10f) })
         row.addView(nextB, lin(0, px(54f), 1f))
@@ -654,6 +654,7 @@ class MainActivity : ControllerActivity() {
             background = pressable(null, pxf(10f))
             setOnClickListener { showTab(Tab.TIMER) }
         }
+        val splitSeek = seekRow(Color.WHITE, 0x40FFFFFF, Color.WHITE)
         val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         splitTicks = (0 until 20).map {
             View(this).also { v -> ticks.addView(v, lin(0, px(8f), 1f).apply { if (it > 0) marginStart = px(3f) }) }
@@ -665,13 +666,15 @@ class MainActivity : ControllerActivity() {
                 setPadding(px(20f), 0, 0, 0)
                 addView(names, lin(MATCH, WRAP))
                 addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+                addView(splitSeek, lin(MATCH, WRAP).apply { bottomMargin = px(6f) })
                 addView(row, lin(MATCH, WRAP))
                 addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(10f) })
                 addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(4f) })
             }, lin(0, MATCH, 1.15f))
         } else {
             card.addView(names, lin(MATCH, WRAP))
-            card.addView(square, lin(MATCH, 0, 1f).apply { topMargin = px(14f); bottomMargin = px(16f) })
+            card.addView(square, lin(MATCH, 0, 1f).apply { topMargin = px(14f); bottomMargin = px(8f) })
+            card.addView(splitSeek, lin(MATCH, WRAP).apply { bottomMargin = px(8f) })
             card.addView(row, lin(MATCH, WRAP))
             card.addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(14f) })
             card.addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(6f) })
@@ -699,6 +702,11 @@ class MainActivity : ControllerActivity() {
         card.background = roundRect(body, pxf(26f), px(1f), 0x22FFFFFF)
         nowTitle?.setTextColor(ink)
         nowArtist?.setTextColor(ColorUtils.setAlphaComponent(ink, 0xBF))
+        seek?.progressTintList = ColorStateList.valueOf(ink)
+        seek?.thumbTintList = ColorStateList.valueOf(ink)
+        seek?.progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x40))
+        tCur?.setTextColor(ColorUtils.setAlphaComponent(ink, 0xB3))
+        tDur?.setTextColor(ColorUtils.setAlphaComponent(ink, 0xB3))
         for ((b, icon) in splitPills) {
             val filled = b === linkBtn
             b.background = pressable(roundRect(if (filled) ink else soft, pxf(27f)), pxf(27f))
@@ -770,6 +778,7 @@ class MainActivity : ControllerActivity() {
 
         // ── 操作の段（見せ方ごとに形を変える）
         val stats = if (style == "ring") ringStats() else null
+        val seekV = if (tapeLand) null else seekRow(ui.ink, ui.track, ui.accent)
         val keys: View = when (style) {
             "tape" -> tapeKeys(if (tapeLand) 44f else 58f)
             "cd" -> cdKeys()
@@ -816,7 +825,8 @@ class MainActivity : ControllerActivity() {
                     addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                     if (stats != null) addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
                     addView(names, lin(MATCH, WRAP))
-                    addView(keys, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+                    if (seekV != null) addView(seekV, lin(MATCH, WRAP).apply { topMargin = px(6f) })
+                    addView(keys, lin(MATCH, WRAP).apply { topMargin = px(8f) })
                     addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                 }, lin(0, MATCH, 1f))
             }
@@ -829,6 +839,7 @@ class MainActivity : ControllerActivity() {
                 addView(keys, lin(MATCH, WRAP).apply { setMargins(px(20f), px(10f), px(20f), 0) })
                 addView(pic, lin(MATCH, 0, 3f))
                 addView(names, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+                if (seekV != null) addView(seekV, lin(MATCH, WRAP).apply { topMargin = px(6f) })
                 addView(View(this@MainActivity), lin(MATCH, 0, 0.5f))
             }
             else -> LinearLayout(this).apply {
@@ -838,9 +849,43 @@ class MainActivity : ControllerActivity() {
                 addView(pic, lin(MATCH, 0, 1f).apply { setMargins(0, px(12f), 0, px(14f)) })
                 if (stats != null) addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
                 addView(names, lin(MATCH, WRAP))
-                addView(keys, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+                if (seekV != null) addView(seekV, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+                addView(keys, lin(MATCH, WRAP).apply { topMargin = px(4f) })
             }
         }
+    }
+
+    /** 指で動かせる再生位置のバーと、今の位置・曲の長さ（タイマー表示オンの再生中画面用） */
+    private fun seekRow(ink: Int, track: Int, accent: Int): View {
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        seek = SeekBar(this).apply {
+            max = 1000
+            progressTintList = ColorStateList.valueOf(accent)
+            progressBackgroundTintList = ColorStateList.valueOf(track)
+            thumbTintList = ColorStateList.valueOf(accent)
+            setPadding(px(10f), 0, px(10f), 0)
+            contentDescription = "再生位置"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                    val c = controller ?: return
+                    if (fromUser && c.duration > 0) tCur?.text = fmtMs(c.duration * p / 1000)
+                }
+
+                override fun onStartTrackingTouch(s: SeekBar) { dragging = true }
+
+                override fun onStopTrackingTouch(s: SeekBar) {
+                    dragging = false
+                    val c = controller ?: return
+                    if (c.duration > 0) c.seekTo(c.duration * s.progress / 1000)
+                }
+            })
+        }
+        col.addView(seek, lin(MATCH, px(34f)))
+        val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(10f), 0, px(10f), 0) }
+        tCur = tv(12f, ColorUtils.setAlphaComponent(ink, 0xB3)).also { times.addView(it, lin(0, WRAP, 1f)) }
+        tDur = tv(12f, ColorUtils.setAlphaComponent(ink, 0xB3)).also { times.addView(it) }
+        col.addView(times)
+        return col
     }
 
     /** リング：外の輪（タイマー）と白い点（曲）が何を表すかの手がかり */
@@ -869,13 +914,13 @@ class MainActivity : ControllerActivity() {
     /** リング：前の曲・大きな丸の再生（タイマーと曲を連動）・次の曲 */
     private fun roundKeys(): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(iconBtn(Icon.PREV, ui.ink, 48f, 13f, "前の曲") { controller?.seekToPrevious() })
+        row.addView(iconBtn(Icon.PREV, ui.ink, 48f, 13f, "前の曲") { skipPrev() })
         linkBtn = iconBtn(Icon.PLAY, ui.onAccent, 60f, 17f, "タイマーと曲を開始") { timerToggle() }.apply {
             background = pressableOval(oval(ui.accent))
         }
         linkIcon = ui.onAccent
         row.addView(linkBtn, lin(px(60f), px(60f)).apply { marginStart = px(28f); marginEnd = px(28f) })
-        row.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 13f, "次の曲") { controller?.seekToNext() })
+        row.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 13f, "次の曲") { skipNext() })
         return row
     }
 
@@ -892,9 +937,9 @@ class MainActivity : ControllerActivity() {
             setOnClickListener { onClick() }
         }
         val keys = listOf(
-            key("◀◀", "前の曲") { controller?.seekToPrevious() },
+            key("◀◀", "前の曲") { skipPrev() },
             key("PLAY", "タイマーと曲を開始") { Pomodoro.load(this); if (!Pomodoro.running) timerToggle() },
-            key("▶▶", "次の曲") { controller?.seekToNext() },
+            key("▶▶", "次の曲") { skipNext() },
             key("STOP", "タイマーと曲を止める") { Pomodoro.load(this); if (Pomodoro.running) timerToggle() }
         )
         keys.forEachIndexed { i, k ->
@@ -927,14 +972,14 @@ class MainActivity : ControllerActivity() {
                 setOnClickListener { onClick() }
             }
         }
-        row.addView(sq(Icon.PREV, "", "前の曲", false) { controller?.seekToPrevious() }, lin(0, px(46f), 1f))
+        row.addView(sq(Icon.PREV, "", "前の曲", false) { skipPrev() }, lin(0, px(46f), 1f))
         val play = sq(Icon.PLAY, "", "タイマーと曲を開始", true) { timerToggle() } as ImageView
         linkBtn = play
         linkIcon = 0xFF202126.toInt()
         row.addView(play, lin(0, px(46f), 1.5f).apply { marginStart = px(8f) })
         row.addView(sq(null, "■", "タイマーと曲を止める", false) { Pomodoro.load(this); if (Pomodoro.running) timerToggle() },
             lin(0, px(46f), 1f).apply { marginStart = px(8f) })
-        row.addView(sq(Icon.NEXT, "", "次の曲", false) { controller?.seekToNext() }, lin(0, px(46f), 1f).apply { marginStart = px(8f) })
+        row.addView(sq(Icon.NEXT, "", "次の曲", false) { skipNext() }, lin(0, px(46f), 1f).apply { marginStart = px(8f) })
         return row
     }
 
@@ -1223,9 +1268,9 @@ class MainActivity : ControllerActivity() {
             elevation = pxf(4f)
         }
         cell(shufBtn!!)
-        cell(iconBtn(Icon.PREV, ui.ink, 48f, 12f, "前の曲") { controller?.seekToPrevious() })
+        cell(iconBtn(Icon.PREV, ui.ink, 48f, 12f, "前の曲") { skipPrev() })
         cell(playBtn!!, 1.7f)
-        cell(iconBtn(Icon.NEXT, ui.ink, 48f, 12f, "次の曲") { controller?.seekToNext() })
+        cell(iconBtn(Icon.NEXT, ui.ink, 48f, 12f, "次の曲") { skipNext() })
         cell(repBtn!!)
         controls.addView(row, lin(MATCH, WRAP).apply { topMargin = px(6f) })
 
@@ -1397,7 +1442,7 @@ class MainActivity : ControllerActivity() {
             background = pressableOval(oval(ui.accent))
         }
         row.addView(miniPlay)
-        row.addView(iconBtn(Icon.NEXT, ui.ink, 44f, 12f, "次の曲") { controller?.seekToNext() }.apply {
+        row.addView(iconBtn(Icon.NEXT, ui.ink, 44f, 12f, "次の曲") { skipNext() }.apply {
             (layoutParams as LinearLayout.LayoutParams).marginStart = px(4f)
         })
         box.addView(row)
