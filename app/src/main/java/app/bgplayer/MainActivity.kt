@@ -10,6 +10,7 @@ import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import androidx.core.graphics.ColorUtils
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -120,6 +121,10 @@ class MainActivity : ControllerActivity() {
     /** タイマーと曲を連動して動かすボタン（タイマー表示オンの再生中画面） */
     private var linkBtn: ImageView? = null
     private var linkShown: Boolean? = null
+    private var linkIcon = 0
+    private var fuseTimerBar: ProgressBar? = null
+    private var tapeKeyViews: List<TextView> = emptyList()
+    private var tapeKeysShown: Boolean? = null
     // 横向きのカセット：ふだんは操作を隠しておく
     private var tapeBare = true
     private var tapeParts: List<View> = emptyList()
@@ -362,7 +367,7 @@ class MainActivity : ControllerActivity() {
         tmMM = null; tmSS = null; tmDigits = null; tmCards = emptyList(); tmColon = emptyList(); tmTicks = emptyList()
         comboBar = null
         fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
-        linkBtn = null; linkShown = null
+        linkBtn = null; linkShown = null; fuseTimerBar = null; tapeKeyViews = emptyList(); tapeKeysShown = null
         main.removeCallbacks(tapeHide); tapeParts = emptyList(); tapeBare = true
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
@@ -548,161 +553,113 @@ class MainActivity : ControllerActivity() {
         }
     }
 
-    /**
-     * タイマーを表示する設定のときの「再生中」画面。
-     * 縦向きは上半分がタイマー・下半分が曲、横向きは左がタイマー・右が曲。
-     * 曲はジャケットの上に、小さな半透明の操作パネルを重ねる。
-     */
+    /** タイマーを表示する設定のときの「再生中」画面（見せ方は設定で選ぶ） */
     private fun buildCombo(): View {
-        val style = Prefs.comboStyle(this)
-        if (style != "split") return buildFuse(style)
         Pomodoro.load(this)
         if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
+        val style = Prefs.comboStyle(this)
+        return if (style == "split") buildSplit() else buildFuse(style)
+    }
 
-        // ── タイマー（時間と、開始・停止などだけ）
-        val timer = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-        }
-        val phaseRow = tv(14f, ui.mute, bold = true).apply {
-            gravity = Gravity.CENTER
-            minHeight = px(40f)
-            setPadding(px(14f), 0, px(14f), 0)
-            background = pressable(null, pxf(16f))
-            setOnClickListener { showTab(Tab.TIMER) }
-        }
-        tmInfo = phaseRow
-        timer.addView(phaseRow, lin(WRAP, WRAP))
-        val digits = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val big = if (land) 76f else 72f
-        val cardH = if (land) 118f else 112f
-        val (cm, tm) = digitCard(big, cardH)
-        val (cs, ts) = digitCard(big, cardH)
-        tmMM = tm; tmSS = ts; tmCards = listOf(cm, cs)
-        digits.addView(cm, lin(px(128f), px(cardH)))
-        val colon = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            val d1 = View(this@MainActivity); val d2 = View(this@MainActivity)
-            addView(d1, lin(px(8f), px(8f)).apply { bottomMargin = px(18f) })
-            addView(d2, lin(px(8f), px(8f)))
-            tmColon = listOf(d1, d2)
-        }
-        digits.addView(colon, lin(px(24f), MATCH))
-        digits.addView(cs, lin(px(128f), px(cardH)))
-        tmDigits = digits
-        digits.setOnClickListener { timerToggle() }
-        timer.addView(digits, lin(WRAP, WRAP).apply { topMargin = px(6f) })
-        val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-        tmTicks = (0 until 20).map {
-            View(this).also { v -> ticks.addView(v, lin(0, px(8f), 1f).apply { if (it > 0) marginStart = px(3f) }) }
-        }
-        timer.addView(ticks, lin(px(280f), WRAP).apply { topMargin = px(14f) })
-        val ctrl = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        ctrl.addView(iconBtn(Icon.REPEAT, ui.ink, 48f, 13f, "タイマーをリセット") { timerReset() }.apply {
-            background = pressableOval(oval(tCard()))
-        })
-        tmBtn = TextView(this).apply {
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(0xFF121214.toInt())
-            typeface = Typeface.DEFAULT_BOLD
-            setOnClickListener { timerToggle() }
-        }
-        ctrl.addView(tmBtn, lin(px(132f), px(52f)).apply { marginStart = px(16f); marginEnd = px(16f) })
-        ctrl.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 14f, "次の時間へ進む") { timerSkip() }.apply {
-            background = pressableOval(oval(tCard()))
-        })
-        timer.addView(ctrl, lin(WRAP, WRAP).apply { topMargin = px(16f) })
+    /** 分割（ウォークマンII風）の本体の色：名前・本体・文字とボタン */
+    private val bodies = listOf(
+        Triple("ブラック", 0xFF26252A.toInt(), 0xFFF2EFE9.toInt()),
+        Triple("グレー", 0xFF9DA0A6.toInt(), 0xFF1E1E22.toInt()),
+        Triple("レッド", 0xFFC8352E.toInt(), 0xFFFFF4EE.toInt()),
+        Triple("ブルー", 0xFF3A63A8.toInt(), 0xFFF2F6FF.toInt()),
+        Triple("クリーム", 0xFFEFE4CC.toInt(), 0xFF3A2E22.toInt())
+    )
 
-        // ── 曲（ジャケットと、その上の小さな半透明の操作パネル）
+    /**
+     * 分割（ウォークマンII風）：色を選べる1枚の板の上に、上から 題名・ジャケット・再生・タイマー・進み具合のバー。
+     * 再生ボタンとジャケットのタップで、タイマーと曲がいっしょに始まり、いっしょに止まる。
+     * タイマーの数字をタップすると、タイマー画面（リセット・次へ・設定）に移る。
+     */
+    private fun buildSplit(): View {
+        val (_, body, ink) = bodies[Prefs.bodyColor(this).coerceIn(0, bodies.size - 1)]
+        val soft = if (Color.luminance(body) > 0.5f) 0x1F000000 else 0x29FFFFFF
+        val card = LinearLayout(this).apply {
+            orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+            setPadding(px(18f), px(18f), px(18f), px(18f))
+            background = roundRect(body, pxf(26f), px(1f), 0x22FFFFFF)
+            elevation = pxf(12f)
+        }
+        nowTitle = tv(if (land) 20f else 22f, ink, black = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        nowArtist = tv(13f, ColorUtils.setAlphaComponent(ink, 0xBF)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        val names = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(nowTitle, lin(MATCH, WRAP))
+            addView(nowArtist, lin(MATCH, WRAP).apply { topMargin = px(2f) })
+        }
         val art = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        jacketArt = art
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(px(12f), px(8f), px(12f), px(8f))
-            background = roundRect(0x8C101418.toInt(), pxf(16f), px(1f), 0x33FFFFFF)
-        }
-        nowTitle = tv(13.5f, Color.WHITE, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        panel.addView(nowTitle)
-        nowArtist = tv(11.5f, 0xD9FFFFFF.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        panel.addView(nowArtist)
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        row.addView(iconBtn(Icon.PREV, Color.WHITE, 40f, 11f, "前の曲") { controller?.seekToPrevious() })
-        // タイマーと曲は連動：ここの再生ボタンも、タイマーの開始・一時停止
-        linkBtn = iconBtn(Icon.PLAY, ui.onAccent, 44f, 13f, "タイマーと曲を開始") { timerToggle() }.apply {
-            background = pressableOval(oval(ui.accent))
-        }
-        row.addView(linkBtn, lin(px(44f), px(44f)).apply { marginStart = px(8f); marginEnd = px(8f) })
-        row.addView(iconBtn(Icon.NEXT, Color.WHITE, 40f, 11f, "次の曲") { controller?.seekToNext() })
-        comboBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progressTintList = ColorStateList.valueOf(Color.WHITE)
-            progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFF)
-        }
-        row.addView(comboBar, lin(0, px(3f), 1f).apply { marginStart = px(12f) })
-        panel.addView(row, lin(MATCH, WRAP).apply { topMargin = px(4f) })
-
-        val square = FrameLayout(this).apply {
-            outlineProvider = roundOutline(pxf(20f))
+            outlineProvider = roundOutline(pxf(16f))
             clipToOutline = true
-            elevation = pxf(10f)
             contentDescription = "ジャケット。タップでタイマーと曲を開始・一時停止"
             setOnClickListener { timerToggle() }
-            addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(panel, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(10f), 0, px(10f), px(10f)) })
         }
-        val music = SquareBox(this).apply {
-            clipChildren = false
-            clipToPadding = false
-            addView(square, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        jacketArt = art
+        val square = SquareBox(this).apply { addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)) }
+        // 再生の段：やわらかい丸い板のボタン
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        fun pillBtn(icon: Icon, desc: String, filled: Boolean, onClick: () -> Unit) = ImageView(this).apply {
+            setImageDrawable(IconDrawable(icon, if (filled) body else ink))
+            val pd = px(15f)
+            setPadding(pd, pd, pd, pd)
+            background = pressable(roundRect(if (filled) ink else soft, pxf(27f)), pxf(27f))
+            contentDescription = desc
+            setOnClickListener { onClick() }
         }
-
-        return if (land) {
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                clipChildren = false
-                addView(FrameLayout(this@MainActivity).apply {
-                    setPadding(px(12f), px(8f), px(12f), px(52f))
-                    addView(timer, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-                }, lin(0, MATCH, 1f))
-                addView(FrameLayout(this@MainActivity).apply {
-                    clipChildren = false
-                    setPadding(px(12f), px(16f), px(20f), px(16f))
-                    addView(music, FrameLayout.LayoutParams(MATCH, MATCH))
-                }, lin(0, MATCH, 1f))
-            }
-        } else {
-            LinearLayout(this).apply {
+        row.addView(pillBtn(Icon.PREV, "前の曲", false) { controller?.seekToPrevious() }, lin(0, px(54f), 1f))
+        linkBtn = pillBtn(Icon.PLAY, "タイマーと曲を開始", true) { timerToggle() }
+        linkIcon = body
+        row.addView(linkBtn, lin(0, px(54f), 1.6f).apply { marginStart = px(10f); marginEnd = px(10f) })
+        row.addView(pillBtn(Icon.NEXT, "次の曲", false) { controller?.seekToNext() }, lin(0, px(54f), 1f))
+        // タイマーと、どこまで進んだかのバー
+        fuseTimerTxt = tv(if (land) 30f else 34f, ink, bold = true).apply {
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+            minHeight = px(48f)
+            gravity = Gravity.CENTER_VERTICAL
+            background = pressable(null, pxf(10f))
+            setOnClickListener { showTab(Tab.TIMER) }
+        }
+        fuseTimerBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressTintList = ColorStateList.valueOf(ink)
+            progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x40))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        if (land) {
+            card.addView(square, lin(0, MATCH, 1f))
+            card.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                clipChildren = false
-                addView(FrameLayout(this@MainActivity).apply {
-                    setPadding(px(16f), px(12f), px(16f), px(4f))
-                    addView(timer, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
-                }, lin(MATCH, 0, 1f))
-                addView(FrameLayout(this@MainActivity).apply {
-                    clipChildren = false
-                    setPadding(px(28f), px(8f), px(28f), px(20f))
-                    addView(music, FrameLayout.LayoutParams(MATCH, MATCH))
-                }, lin(MATCH, 0, 1f))
-            }
+                setPadding(px(20f), 0, 0, 0)
+                addView(names, lin(MATCH, WRAP))
+                addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+                addView(row, lin(MATCH, WRAP))
+                addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+                addView(fuseTimerBar, lin(MATCH, px(6f)).apply { topMargin = px(4f) })
+            }, lin(0, MATCH, 1.15f))
+        } else {
+            card.addView(names, lin(MATCH, WRAP))
+            card.addView(square, lin(MATCH, 0, 1f).apply { topMargin = px(14f); bottomMargin = px(16f) })
+            card.addView(row, lin(MATCH, WRAP))
+            card.addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(14f) })
+            card.addView(fuseTimerBar, lin(MATCH, px(6f)).apply { topMargin = px(6f) })
+        }
+        refreshFuse()
+        return FrameLayout(this).apply {
+            setPadding(px(16f), px(12f), px(16f), px(if (land) 56f else 14f))
+            addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }
 
     /**
-     * 融合デザイン：タイマーと曲をひとつの絵にまとめた再生中画面。
-     * タイマーと曲は連動していて、まん中の大きなボタンと絵のタップは「タイマーの開始・一時停止」。
-     * タイマーを始めると曲も流れ、止めると曲も止まる。前・次の曲は下の段で。
+     * 融合デザイン：タイマーと曲をひとつの絵にまとめた再生中画面（リング・CD・カセット）。
+     * タイマーと曲は連動していて、再生のボタンと絵のタップは「タイマーと曲の開始・一時停止」。
      */
     private fun buildFuse(style: String): View {
-        Pomodoro.load(this)
-        if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
         val tapeLand = land && style == "tape"
-        val onPic = style == "tape" && land
 
         // ── 上：タイマーの情報と、リセット・次へ
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -716,7 +673,7 @@ class MainActivity : ControllerActivity() {
             setOnClickListener { showTab(Tab.TIMER) }
         }
         bar.addView(fuseInfo, lin(0, WRAP, 1f))
-        val chipBg = if (onPic) 0x33FFFFFF else tCard()
+        val chipBg = if (tapeLand) 0x33FFFFFF else tCard()
         bar.addView(iconBtn(Icon.REPEAT, Color.WHITE, 40f, 11f, "タイマーをリセット") { timerReset() }.apply {
             background = pressableOval(oval(chipBg))
         })
@@ -724,10 +681,10 @@ class MainActivity : ControllerActivity() {
             background = pressableOval(oval(chipBg))
         }, lin(px(40f), px(40f)).apply { marginStart = px(8f) })
 
-        // ── 真ん中：時間と曲をまとめた絵（タップでタイマーと曲を開始・一時停止）
+        // ── 真ん中の絵（タップでタイマーと曲を開始・一時停止）
         val pic: FuseView = when (style) {
-            "type" -> TypeFuseView(this)
-            "tape" -> TapeFuseView(this)
+            "cd" -> CdFuseView(this)
+            "tape" -> TapeFuseView(this).apply { alignTop = !land }
             else -> RingFuseView(this)
         }
         pic.contentDescription = "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止"
@@ -735,31 +692,9 @@ class MainActivity : ControllerActivity() {
         pic.active = true
         fuseView = pic
 
-        // ── 下：曲名と操作（まん中はタイマーと曲をいっしょに動かすボタン）
-        val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (style == "ring") {
-            val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            fun stat(label: String, dot: Int): TextView {
-                val box = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(px(12f), px(8f), px(12f), px(8f))
-                    background = roundRect(tCard(), pxf(14f))
-                }
-                box.addView(tv(12f, dot, bold = true).apply { text = label })
-                val v = tv(if (land) 20f else 22f, ui.ink, bold = true).apply {
-                    typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
-                    maxLines = 1
-                }
-                box.addView(v)
-                stats.addView(box, lin(0, WRAP, 1f).apply { if (stats.childCount > 0) marginStart = px(10f) })
-                return v
-            }
-            fuseTimerTxt = stat("● タイマー", tAccent())
-            fuseSongTxt = stat("○ この曲", ui.mute)
-            info.addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
-        }
-        val ink = if (style == "type" || onPic) Color.WHITE else ui.ink
-        val mute = if (style == "type" || onPic) 0xCCFFFFFF.toInt() else ui.mute
+        // ── 曲名
+        val ink = if (tapeLand) Color.WHITE else ui.ink
+        val mute = if (tapeLand) 0xCCFFFFFF.toInt() else ui.mute
         nowTitle = tv(if (land) 18f else 21f, ink, black = true).apply {
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -775,39 +710,20 @@ class MainActivity : ControllerActivity() {
             addView(nowTitle, lin(MATCH, WRAP))
             addView(nowArtist, lin(MATCH, WRAP).apply { topMargin = px(2f) })
         }
-        if (style == "type") {
-            comboBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-                max = 1000
-                progressTintList = ColorStateList.valueOf(Color.WHITE)
-                progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFF)
-            }
-            names.addView(comboBar, lin(MATCH, px(3f)).apply { topMargin = px(10f) })
-        }
-        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        row.addView(iconBtn(Icon.PREV, ink, 48f, 13f, "前の曲") { controller?.seekToPrevious() })
-        val big = if (onPic) 54f else 60f
-        linkBtn = iconBtn(Icon.PLAY, ui.onAccent, big, big * 0.28f, "タイマーと曲を開始") { timerToggle() }.apply {
-            background = pressableOval(oval(ui.accent))
-        }
-        row.addView(linkBtn, lin(px(big), px(big)).apply { marginStart = px(if (onPic) 16f else 28f); marginEnd = px(if (onPic) 16f else 28f) })
-        row.addView(iconBtn(Icon.NEXT, ink, 48f, 13f, "次の曲") { controller?.seekToNext() })
-        if (onPic) {
-            // 横向きのカセット：曲名と操作を1行に
-            info.orientation = LinearLayout.HORIZONTAL
-            info.gravity = Gravity.CENTER_VERTICAL
-            info.addView(names, lin(0, WRAP, 1f))
-            info.addView(row, lin(WRAP, WRAP).apply { marginStart = px(12f) })
-        } else {
-            info.addView(names, lin(MATCH, WRAP))
-            info.addView(row, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+
+        // ── 操作の段（見せ方ごとに形を変える）
+        val stats = if (style == "ring") ringStats() else null
+        val keys: View = when (style) {
+            "tape" -> tapeKeys(if (tapeLand) 44f else 58f)
+            "cd" -> cdKeys()
+            else -> roundKeys()
         }
 
         refreshFuse()
-        val content: View = when {
+        return when {
             tapeLand -> object : FrameLayout(this) {
                 // 横向きのカセット：ふだんはカセット全体と、ジャケット・残り時間だけ。
-                // 触ると画面いっぱいのカセットになり、上の暗い帯にタイマー、下の段に曲の操作が出る。
-                // しばらく触らないと、また元に戻る
+                // 触ると画面いっぱいのカセットになり、上の暗い帯にタイマー、下の段に曲名とキーが出る。
                 override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
                     if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN && !tapeBare) bumpTape()
                     return false
@@ -818,11 +734,16 @@ class MainActivity : ControllerActivity() {
                 addView(bar, FrameLayout.LayoutParams(MATCH, px(t.stripDp), Gravity.TOP).apply {
                     setMargins(px(26f), px(18f), px(26f), 0)
                 })
+                val info = LinearLayout(this@MainActivity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    addView(names, lin(0, WRAP, 1f))
+                    addView(keys, lin(px(260f), WRAP).apply { marginStart = px(12f) })
+                }
                 addView(info, FrameLayout.LayoutParams(MATCH, px(t.bottomDp - 6f), Gravity.BOTTOM).apply {
                     setMargins(px(80f), 0, px(22f), px(6f))
                 })
                 tapeParts = listOf(bar, info)
-                pic.contentDescription = "カセット。タップで操作を表示"
                 pic.setOnClickListener { if (tapeBare) showTapeControls(true) else timerToggle() }
                 showTapeControls(false, animate = false)
             }
@@ -836,29 +757,128 @@ class MainActivity : ControllerActivity() {
                     setPadding(px(8f), px(8f), px(18f), px(12f))
                     addView(bar, lin(MATCH, WRAP))
                     addView(View(this@MainActivity), lin(MATCH, 0, 1f))
-                    addView(info, lin(MATCH, WRAP))
+                    if (stats != null) addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
+                    addView(names, lin(MATCH, WRAP))
+                    addView(keys, lin(MATCH, WRAP).apply { topMargin = px(12f) })
                     addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                 }, lin(0, MATCH, 1f))
+            }
+            style == "tape" -> LinearLayout(this).apply {
+                // 縦のカセット：カセットの上の縁に、押し込むキーを並べる
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(16f), px(8f), px(16f), px(14f))
+                addView(bar, lin(MATCH, WRAP))
+                addView(View(this@MainActivity), lin(MATCH, 0, 0.5f))
+                addView(keys, lin(MATCH, WRAP).apply { setMargins(px(20f), px(10f), px(20f), 0) })
+                addView(pic, lin(MATCH, 0, 3f))
+                addView(names, lin(MATCH, WRAP).apply { topMargin = px(10f) })
+                addView(View(this@MainActivity), lin(MATCH, 0, 0.5f))
             }
             else -> LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(px(16f), px(8f), px(16f), px(14f))
                 addView(bar, lin(MATCH, WRAP))
                 addView(pic, lin(MATCH, 0, 1f).apply { setMargins(0, px(12f), 0, px(14f)) })
-                addView(info, lin(MATCH, WRAP))
+                if (stats != null) addView(stats, lin(MATCH, WRAP).apply { bottomMargin = px(10f) })
+                addView(names, lin(MATCH, WRAP))
+                addView(keys, lin(MATCH, WRAP).apply { topMargin = px(10f) })
             }
         }
-        if (style != "type") return content
-        // 数字：ぼかしたジャケットを画面いっぱいに敷き、その上にすりガラスの数字
-        return FrameLayout(this).apply {
-            overBg = ImageView(this@MainActivity).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    /** リング：外の輪（タイマー）と白い点（曲）が何を表すかの手がかり */
+    private fun ringStats(): View {
+        val stats = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun stat(label: String, dot: Int): TextView {
+            val box = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(12f), px(8f), px(12f), px(8f))
+                background = roundRect(tCard(), pxf(14f))
             }
-            addView(overBg, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(View(this@MainActivity).apply { setBackgroundColor(0x59000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
-            addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+            box.addView(tv(12f, dot, bold = true).apply { text = label })
+            val v = tv(if (land) 20f else 22f, ui.ink, bold = true).apply {
+                typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                maxLines = 1
+            }
+            box.addView(v)
+            stats.addView(box, lin(0, WRAP, 1f).apply { if (stats.childCount > 0) marginStart = px(10f) })
+            return v
         }
+        fuseTimerTxt = stat("● タイマー", tAccent())
+        fuseSongTxt = stat("○ この曲", ui.mute)
+        return stats
+    }
+
+    /** リング：前の曲・大きな丸の再生（タイマーと曲を連動）・次の曲 */
+    private fun roundKeys(): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        row.addView(iconBtn(Icon.PREV, ui.ink, 48f, 13f, "前の曲") { controller?.seekToPrevious() })
+        linkBtn = iconBtn(Icon.PLAY, ui.onAccent, 60f, 17f, "タイマーと曲を開始") { timerToggle() }.apply {
+            background = pressableOval(oval(ui.accent))
+        }
+        linkIcon = ui.onAccent
+        row.addView(linkBtn, lin(px(60f), px(60f)).apply { marginStart = px(28f); marginEnd = px(28f) })
+        row.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 13f, "次の曲") { controller?.seekToNext() })
+        return row
+    }
+
+    /** カセット：初代ウォークマンのような、押し込む銀色のキー（◀◀・PLAY・▶▶・STOP） */
+    private fun tapeKeys(heightDp: Float): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
+        fun key(label: String, desc: String, onClick: () -> Unit) = TextView(this).apply {
+            text = label
+            textSize = if (label.length > 2) 13f else 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(0xFF2A2E36.toInt())
+            contentDescription = desc
+            setOnClickListener { onClick() }
+        }
+        val keys = listOf(
+            key("◀◀", "前の曲") { controller?.seekToPrevious() },
+            key("PLAY", "タイマーと曲を開始") { Pomodoro.load(this); if (!Pomodoro.running) timerToggle() },
+            key("▶▶", "次の曲") { controller?.seekToNext() },
+            key("STOP", "タイマーと曲を止める") { Pomodoro.load(this); if (Pomodoro.running) timerToggle() }
+        )
+        keys.forEachIndexed { i, k ->
+            row.addView(k, lin(0, px(heightDp), 1f).apply { if (i > 0) marginStart = px(6f) })
+        }
+        tapeKeyViews = keys
+        tapeKeysShown = null
+        return row
+    }
+
+    /** CD：ディスクマンのような角丸の四角いボタン（◀◀・再生／一時停止・■・▶▶） */
+    private fun cdKeys(): View {
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        fun sq(icon: Icon?, label: String, desc: String, light: Boolean, onClick: () -> Unit): View {
+            val bg = pressable(roundRect(if (light) 0xFFF2EFE9.toInt() else 0xFF3A3C44.toInt(), pxf(10f)), pxf(10f))
+            return if (icon != null) ImageView(this).apply {
+                setImageDrawable(IconDrawable(icon, if (light) 0xFF202126.toInt() else 0xFFF2EFE9.toInt()))
+                val pd = px(11f)
+                setPadding(pd, pd, pd, pd)
+                background = bg
+                contentDescription = desc
+                setOnClickListener { onClick() }
+            } else TextView(this).apply {
+                text = label
+                textSize = 16f
+                gravity = Gravity.CENTER
+                setTextColor(0xFFF2EFE9.toInt())
+                background = bg
+                contentDescription = desc
+                setOnClickListener { onClick() }
+            }
+        }
+        row.addView(sq(Icon.PREV, "", "前の曲", false) { controller?.seekToPrevious() }, lin(0, px(46f), 1f))
+        val play = sq(Icon.PLAY, "", "タイマーと曲を開始", true) { timerToggle() } as ImageView
+        linkBtn = play
+        linkIcon = 0xFF202126.toInt()
+        row.addView(play, lin(0, px(46f), 1.5f).apply { marginStart = px(8f) })
+        row.addView(sq(null, "■", "タイマーと曲を止める", false) { Pomodoro.load(this); if (Pomodoro.running) timerToggle() },
+            lin(0, px(46f), 1f).apply { marginStart = px(8f) })
+        row.addView(sq(Icon.NEXT, "", "次の曲", false) { controller?.seekToNext() }, lin(0, px(46f), 1f).apply { marginStart = px(8f) })
+        return row
     }
 
     /** 横向きのカセット：操作を出す／しまう */
@@ -891,37 +911,64 @@ class MainActivity : ControllerActivity() {
         main.postDelayed(tapeHide, 6000)
     }
 
-    /** タイマーと曲をいっしょに動かすボタンの絵を、タイマーの状態に合わせる */
+    /** タイマーと曲をいっしょに動かすボタン（とカセットのキー）を、タイマーの状態に合わせる */
     private fun refreshLink() {
-        val b = linkBtn ?: return
         val run = Pomodoro.running
-        if (linkShown == run) return
-        linkShown = run
-        b.setImageDrawable(IconDrawable(if (run) Icon.PAUSE else Icon.PLAY, ui.onAccent))
-        b.contentDescription = if (run) "タイマーと曲を一時停止" else "タイマーと曲を開始"
+        linkBtn?.let { b ->
+            if (linkShown != run) {
+                linkShown = run
+                b.setImageDrawable(IconDrawable(if (run) Icon.PAUSE else Icon.PLAY, linkIcon))
+                b.contentDescription = if (run) "タイマーと曲を一時停止" else "タイマーと曲を開始"
+            }
+        }
+        if (tapeKeyViews.isNotEmpty() && tapeKeysShown != run) {
+            tapeKeysShown = run
+            tapeKeyViews.forEachIndexed { i, k ->
+                // 押し込まれているキー：PLAY（動いているとき）・STOP（止まっているとき）
+                val down = (i == 1 && run) || (i == 3 && !run)
+                k.background = android.graphics.drawable.LayerDrawable(arrayOf(
+                    android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                        if (down) intArrayOf(0xFFC9CDD3.toInt(), 0xFF9AA0A8.toInt()) else intArrayOf(0xFFEEF0F3.toInt(), 0xFFB3B8BF.toInt())
+                    ).apply { cornerRadii = floatArrayOf(pxf(8f), pxf(8f), pxf(8f), pxf(8f), pxf(3f), pxf(3f), pxf(3f), pxf(3f)) },
+                    android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0x2E000000)
+                        cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, pxf(3f), pxf(3f), pxf(3f), pxf(3f))
+                    }
+                )).apply { setLayerInset(1, 0, k.layoutParams.height - px(if (down) 2f else 6f), 0, 0) }
+                k.translationY = if (down) pxf(8f) else 0f
+            }
+        }
     }
 
-    /** 融合デザインの画面を、タイマーと曲の今の状態に合わせて更新する */
+    /** 融合デザイン・分割の画面を、タイマーと曲の今の状態に合わせて更新する */
     private fun refreshFuse() {
         Pomodoro.load(this)
         refreshLink()
-        val f = fuseView ?: return
+        val f = fuseView
+        if (f == null && fuseTimerTxt == null) return
         val left = Pomodoro.remaining(this)
         val total = Pomodoro.total(this)
         val secs = (left + 999) / 1000
         val txt = String.format("%02d:%02d", secs / 60, secs % 60)
         val acc = tAccent()
         val p = Pomodoro.phase
-        f.timerFrac = if (total > 0) 1f - left.toFloat() / total else 0f
-        f.timeText = txt
-        f.accent = acc
-        f.side = if (p == Pomodoro.Phase.WORK) "A" else "B"
+        val tf = if (total > 0) 1f - left.toFloat() / total else 0f
         val c = controller
         val dur = c?.duration ?: 0L
         val pos = c?.currentPosition ?: 0L
-        f.songFrac = if (dur > 0) pos.toFloat() / dur else 0f
-        fuseTimerTxt?.text = txt
-        fuseTimerTxt?.setTextColor(acc)
+        if (f != null) {
+            f.timerFrac = tf
+            f.timeText = txt
+            f.accent = acc
+            f.side = if (p == Pomodoro.Phase.WORK) "A" else "B"
+            f.songFrac = if (dur > 0) pos.toFloat() / dur else 0f
+            f.track = String.format("%02d", (c?.currentMediaItemIndex ?: 0) + 1)
+        }
+        fuseTimerTxt?.text = if (f == null) "${p.label}  $txt" else txt
+        if (f is RingFuseView) fuseTimerTxt?.setTextColor(acc)
+        fuseTimerTxt?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
+        fuseTimerBar?.progress = (tf * 1000).toInt()
         fuseSongTxt?.text = if (dur > 0) "${fmtMs(pos)} / ${fmtMs(dur)}" else "--:--"
         fuseInfo?.text = "${p.label} ${Pomodoro.minutes(this, p)}分 · 残り $txt"
         fuseInfo?.setTextColor(acc)
@@ -2380,7 +2427,7 @@ class MainActivity : ControllerActivity() {
             })
             val curStyle = Prefs.comboStyle(this)
             val styles = listOf(
-                "ring" to "リング", "type" to "数字", "tape" to "カセット", "split" to "分割"
+                "ring" to "リング", "cd" to "CD", "tape" to "カセット", "split" to "分割"
             )
             val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(4f)) }
             styles.forEachIndexed { i, (key, label) ->
@@ -2400,11 +2447,35 @@ class MainActivity : ControllerActivity() {
                 }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
             }
             col.addView(chips)
+            if (curStyle == "split") {
+                // 分割の本体の色
+                val curBody = Prefs.bodyColor(this)
+                val colors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), px(10f), px(16f), 0); gravity = Gravity.CENTER_VERTICAL }
+                colors.addView(tv(13f, ui.mute).apply { text = "本体の色" }, lin(WRAP, WRAP).apply { marginEnd = px(10f) })
+                bodies.forEachIndexed { i, (name, bodyC, _) ->
+                    val on = i == curBody
+                    colors.addView(View(this).apply {
+                        background = pressableOval(android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(bodyC)
+                            setStroke(px(if (on) 3f else 1f), if (on) ui.accent else ui.line)
+                        })
+                        contentDescription = name + if (on) "（使用中）" else "に切り替え"
+                        setOnClickListener {
+                            if (!on) {
+                                Prefs.setBodyColor(this@MainActivity, i)
+                                showTab(Tab.SETTINGS)
+                            }
+                        }
+                    }, lin(px(40f), px(40f)).apply { if (i > 0) marginStart = px(8f) })
+                }
+                col.addView(colors)
+            }
             col.addView(tv(13f, ui.mute).apply {
                 text = when (curStyle) {
-                    "type" -> "数字：ぼかしたジャケットを背景に、すりガラスのカードに大きな数字で残り時間を出します。"
-                    "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面になります。横向きにすると画面全体がカセットになります。"
-                    "split" -> "分割：上（横向きは左）にタイマー、下（横向きは右）に曲の画面です。"
+                    "cd" -> "CD：ふたの中で、今の曲のジャケットを刷ったCDが回ります。手前の液晶に曲の番号と残り時間。"
+                    "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面。上の銀色のキーは押し込まれます。横向きでは、触るまでカセットだけを表示します。"
+                    "split" -> "分割：色を選べる1枚の板に、題名・ジャケット・再生・タイマー・進み具合のバー。タイマーの数字をタップするとタイマー画面へ。"
                     else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
                 } + "\nタイマーと曲は連動しています。再生ボタンや絵・ジャケットをタップすると、タイマーと曲がいっしょに始まり、いっしょに止まります。"
                 setLineSpacing(0f, 1.4f)
