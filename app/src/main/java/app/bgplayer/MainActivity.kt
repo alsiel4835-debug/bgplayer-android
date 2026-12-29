@@ -29,6 +29,7 @@ import android.view.WindowManager
 import android.widget.BaseAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -590,7 +591,9 @@ class MainActivity : ControllerActivity() {
         Triple("グレー", 0xFF9DA0A6.toInt(), 0xFF1E1E22.toInt()),
         Triple("レッド", 0xFFC8352E.toInt(), 0xFFFFF4EE.toInt()),
         Triple("ブルー", 0xFF3A63A8.toInt(), 0xFFF2F6FF.toInt()),
-        Triple("クリーム", 0xFFEFE4CC.toInt(), 0xFF3A2E22.toInt())
+        Triple("クリーム", 0xFFEFE4CC.toInt(), 0xFF3A2E22.toInt()),
+        Triple("ホワイト", 0xFFF6F5F2.toInt(), 0xFF1C1C1F.toInt()),
+        Triple("真っ黒", 0xFF0B0B0D.toInt(), 0xFFF2EFE9.toInt())
     )
 
     /**
@@ -1989,7 +1992,7 @@ class MainActivity : ControllerActivity() {
     /** タイマーの色の候補（設定で作業中・休憩中それぞれ選べる） */
     private val phaseColors = listOf(
         "黄" to 0xFFF4B740.toInt(), "緑" to 0xFF6FD3B0.toInt(), "赤" to 0xFFFF6B5A.toInt(), "青" to 0xFF6FB7FF.toInt(),
-        "紫" to 0xFFB98EE8.toInt(), "桃" to 0xFFF28BB8.toInt(), "白" to 0xFFF2EFE9.toInt()
+        "紫" to 0xFFB98EE8.toInt(), "桃" to 0xFFF28BB8.toInt(), "白" to 0xFFFFFFFF.toInt(), "黒" to 0xFF141416.toInt()
     )
     private fun phaseColor(work: Boolean): Int {
         val i = if (work) Prefs.workColor(this) else Prefs.breakColor(this)
@@ -2538,9 +2541,12 @@ class MainActivity : ControllerActivity() {
                         }
                     }
                 }, lin(WRAP, px(40f)).apply { marginEnd = px(8f) })
+                col.addView(colors)
+                // 色の丸は次の行に（狭い画面でもはみ出したら横にすべらせられる）
+                val dots = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), px(8f), px(16f), 0) }
                 bodies.forEachIndexed { i, (name, bodyC, _) ->
                     val on = i == curBody
-                    colors.addView(View(this).apply {
+                    dots.addView(View(this).apply {
                         background = pressableOval(android.graphics.drawable.GradientDrawable().apply {
                             shape = android.graphics.drawable.GradientDrawable.OVAL
                             setColor(bodyC)
@@ -2553,15 +2559,18 @@ class MainActivity : ControllerActivity() {
                                 showTab(Tab.SETTINGS)
                             }
                         }
-                    }, lin(px(40f), px(40f)).apply { if (i > 0) marginStart = px(8f) })
+                    }, lin(px(38f), px(38f)).apply { if (i > 0) marginStart = px(8f) })
                 }
-                col.addView(colors)
+                col.addView(HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(dots)
+                })
             }
             // 作業中・休憩中のタイマーの色
             listOf(true to "作業の色", false to "休憩の色").forEach { (work, label) ->
                 val cur = if (work) Prefs.workColor(this) else Prefs.breakColor(this)
-                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16f), px(10f), px(16f), 0) }
-                line.addView(tv(13f, ui.mute).apply { text = label }, lin(px(66f), WRAP))
+                col.addView(tv(13f, ui.mute).apply { text = label; setPadding(px(22f), px(12f), px(22f), 0) })
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16f), px(6f), px(16f), 0) }
                 phaseColors.forEachIndexed { i, (name, col2) ->
                     val on = i == cur
                     line.addView(View(this).apply {
@@ -2579,7 +2588,10 @@ class MainActivity : ControllerActivity() {
                         }
                     }, lin(px(34f), px(34f)).apply { if (i > 0) marginStart = px(8f) })
                 }
-                col.addView(line)
+                col.addView(HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(line)
+                })
             }
             col.addView(tv(13f, ui.mute).apply {
                 text = when (curStyle) {

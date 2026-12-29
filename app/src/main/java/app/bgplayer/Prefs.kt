@@ -24,7 +24,7 @@ object Prefs {
     }
     fun setComboStyle(c: Context, v: String) = sp(c).edit().putString("comboStyle", v).apply()
 
-    /** 分割の画面の本体の色（-1＝ジャケットに合わせる、0＝ブラック、1＝グレー、2＝レッド、3＝ブルー、4＝クリーム） */
+    /** 分割の画面の本体の色（-1＝ジャケットに合わせる、0＝ブラック、1＝グレー、2＝レッド、3＝ブルー、4＝クリーム、5＝ホワイト、6＝真っ黒） */
     fun bodyColor(c: Context): Int = sp(c).getInt("bodyColor2", -1)
     fun setBodyColor(c: Context, v: Int) = sp(c).edit().putInt("bodyColor2", v).apply()
 
