@@ -214,12 +214,12 @@ class TurntableView(context: Context, private val accent: Int, private val bleed
         val py: Float
         val u: Float // 線の太さなどの基準
         if (bleed) {
-            // 横向き用：画面の右半分を埋めるほど大きく、上下と右は画面の外へはみ出す
-            cx = w * 0.58f
+            // 横向き用：画面の右半分を埋める大きさ。上下は少し画面の外へはみ出す
+            cx = w * 0.48f
             cy = h * 0.5f
-            r = h * 0.62f
-            px = w * 0.93f
-            py = h * 0.07f
+            r = h * 0.54f
+            px = w * 0.94f
+            py = h * 0.05f
             u = h
         } else {
             val ox = (w - s) / 2f
