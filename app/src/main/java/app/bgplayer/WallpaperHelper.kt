@@ -1,0 +1,44 @@
+package app.bgplayer
+
+import android.app.WallpaperManager
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import androidx.media3.common.MediaMetadata
+
+/** 再生中の曲のジャケットを、ロック画面の壁紙にする */
+object WallpaperHelper {
+    @Volatile
+    private var lastKey = 0
+
+    fun apply(context: Context, meta: MediaMetadata, force: Boolean = false) {
+        if (!Prefs.wallpaper(context)) return
+        val data = meta.artworkData ?: return
+        val key = data.contentHashCode()
+        if (!force && key == lastKey) return
+        lastKey = key
+        val app = context.applicationContext
+        Thread {
+            try {
+                val art = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return@Thread
+                val dm = app.resources.displayMetrics
+                val w = dm.widthPixels
+                val h = dm.heightPixels
+                val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(out)
+                canvas.drawColor(Color.rgb(18, 16, 20))
+                val size = w * 0.82f
+                val left = (w - size) / 2f
+                val top = h * 0.56f - size / 2f
+                canvas.drawBitmap(art, null, RectF(left, top, left + size, top + size), Paint(Paint.FILTER_BITMAP_FLAG))
+                WallpaperManager.getInstance(app).setBitmap(out, null, true, WallpaperManager.FLAG_LOCK)
+            } catch (e: Exception) {
+                // 壁紙を変えられない端末では何もしない
+            }
+        }.start()
+    }
+}
