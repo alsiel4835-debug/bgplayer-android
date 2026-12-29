@@ -784,8 +784,13 @@ class MainActivity : ControllerActivity() {
         }.also { tPill.addView(it, lin(WRAP, WRAP).apply { marginStart = px(6f) }) }
         nowTimerBtn = iconBtn(Icon.PAUSE, ui.ink, 32f, 9f, "タイマーを一時停止") { timerToggle(); refreshNowTimer() }
             .also { tPill.addView(it, lin(px(32f), px(32f)).apply { marginStart = px(2f) }) }
-        nowTimer = tPill
-        top.addView(tPill, lin(WRAP, WRAP).apply { marginStart = px(8f) })
+        // タイマーを隠す設定のときは、小さなタイマー表示も出さない
+        if (timerOn) {
+            nowTimer = tPill
+            top.addView(tPill, lin(WRAP, WRAP).apply { marginStart = px(8f) })
+        } else {
+            nowTimerIcon = null; nowTimerText = null; nowTimerBtn = null
+        }
         col.addView(top)
         nowTitle = tv(if (land) 22f else 26f, ui.ink, black = true).apply { maxLines = if (land) 1 else 2; ellipsize = TextUtils.TruncateAt.END }
         col.addView(nowTitle, lin(MATCH, WRAP).apply { topMargin = px(10f) })
@@ -2468,7 +2473,7 @@ class MainActivity : ControllerActivity() {
 
     override fun onTick() {
         refreshTimer()
-        if (tab == Tab.NOW) refreshNowTimer()
+        if (tab == Tab.NOW && timerOn) refreshNowTimer()
         val c = controller ?: return
         val dur = c.duration
         val pos = c.currentPosition
