@@ -11,8 +11,23 @@ android {
         applicationId = "app.bgplayer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2"
+        // GitHubでビルドした回数を版番号にする（毎回1つずつ増えるので、上書き更新できる）
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "0.3"
+    }
+
+    // app/debug.keystore があれば、毎回その同じ鍵で署名する。鍵が同じなら、アンインストールせずに上書き更新できる
+    // （まだ置かれていないときは、今までどおりビルドごとの鍵になる）
+    signingConfigs {
+        getByName("debug") {
+            val ks = file("debug.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
     }
 
     buildTypes {
