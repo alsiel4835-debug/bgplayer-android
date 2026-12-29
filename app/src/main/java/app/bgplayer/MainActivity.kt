@@ -197,6 +197,12 @@ class MainActivity : ControllerActivity() {
             root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         setContentView(root)
+        applyImmersive(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersive(this) // ダイアログを閉じたあとなども隠し直す
     }
 
     /** 横向きのときだけ：タブを出す／しまう（出してから5秒で自動的にしまう） */
@@ -481,10 +487,11 @@ class MainActivity : ControllerActivity() {
         controls.addView(times)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fun cell(v: View) {
+        // 再生ボタンの枠だけ広くして、狭い画面でも丸がつぶれないようにする
+        fun cell(v: View, weight: Float = 1f) {
             val f = FrameLayout(this)
             f.addView(v, FrameLayout.LayoutParams(v.layoutParams.width, v.layoutParams.height, Gravity.CENTER))
-            row.addView(f, lin(0, WRAP, 1f))
+            row.addView(f, lin(0, WRAP, weight))
         }
         shufBtn = iconBtn(Icon.SHUFFLE, ui.mute, 48f, 12f, "シャッフル") {
             controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
@@ -503,9 +510,9 @@ class MainActivity : ControllerActivity() {
             elevation = pxf(4f)
         }
         cell(shufBtn!!)
-        cell(iconBtn(Icon.PREV, ui.ink, 52f, 13f, "前の曲") { controller?.seekToPrevious() })
-        cell(playBtn!!)
-        cell(iconBtn(Icon.NEXT, ui.ink, 52f, 13f, "次の曲") { controller?.seekToNext() })
+        cell(iconBtn(Icon.PREV, ui.ink, 48f, 12f, "前の曲") { controller?.seekToPrevious() })
+        cell(playBtn!!, 1.7f)
+        cell(iconBtn(Icon.NEXT, ui.ink, 48f, 12f, "次の曲") { controller?.seekToNext() })
         cell(repBtn!!)
         controls.addView(row, lin(MATCH, WRAP).apply { topMargin = px(6f) })
 
@@ -1282,6 +1289,28 @@ class MainActivity : ControllerActivity() {
             looks.addView(card, lin(0, WRAP, 1f).apply { if (i == 1) marginStart = px(12f) })
         }
         col.addView(looks)
+
+        section("表示")
+        val full = Switch(this).apply {
+            text = "全画面表示（上の時計・電池と、下のホームボタンを隠す）"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.immersive(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { b, on ->
+                Prefs.setImmersive(this@MainActivity, on)
+                (b as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
+                applyImmersive(this@MainActivity)
+            }
+        }
+        col.addView(full, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), 0) })
+        col.addView(tv(13f, ui.mute).apply {
+            text = "隠しているあいだも、画面の上下の端から内側へスワイプすると一時的に表示されます。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(2f), px(22f), px(4f))
+        })
 
         section("ロック画面")
         val sw = Switch(this).apply {

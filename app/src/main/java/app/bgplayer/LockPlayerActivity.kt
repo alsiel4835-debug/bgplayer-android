@@ -82,6 +82,12 @@ class LockPlayerActivity : ControllerActivity() {
             setPadding(0, dp(12), 0, 0)
         })
         setContentView(root)
+        applyImmersive(this)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersive(this)
     }
 
     override fun refresh() {

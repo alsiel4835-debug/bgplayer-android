@@ -1,5 +1,6 @@
 package app.bgplayer
 
+import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,6 +13,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.widget.LinearLayout
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.math.roundToInt
 
 /** 見た目ごとの色 */
@@ -111,3 +115,14 @@ fun fmtMs(ms: Long): String {
 }
 
 fun minutesText(ms: Long): String = "${(ms + 30_000) / 60_000}分"
+
+/** 上の時計・電池（ステータスバー）と下のホームボタン（ナビゲーションバー）を隠す。端からスワイプすると一時的に出る */
+fun applyImmersive(a: Activity) {
+    val c = WindowCompat.getInsetsController(a.window, a.window.decorView)
+    if (Prefs.immersive(a)) {
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        c.hide(WindowInsetsCompat.Type.systemBars())
+    } else {
+        c.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
