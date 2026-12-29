@@ -36,6 +36,7 @@ object Looks {
     const val RECORD = "record"
     const val JACKET = "jacket"
     const val MIX = "mix"
+    const val OVER = "over"
 
     /** 1 レコード：黒い盤とオレンジのラベル */
     val record = Colors(

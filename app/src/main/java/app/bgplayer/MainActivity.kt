@@ -59,6 +59,8 @@ class MainActivity : ControllerActivity() {
     private lateinit var tabBar: LinearLayout
     private var handle: ImageView? = null
     private var land = false
+    private var over = false // 5 ジャケット＋パネル（ぼかしたジャケットの背景、ジャケットの手前に半透明の操作パネル）
+    private var overBg: ImageView? = null
     private var mix = false // 1+4 ミックス（ジャケット色の背景＋ジャケットの後ろで回る半透明のレコード）
     private val hideBar = Runnable { setBarShown(false) }
 
@@ -126,7 +128,8 @@ class MainActivity : ControllerActivity() {
         super.onCreate(savedInstanceState)
         val look = Prefs.look(this)
         mix = look == Looks.MIX
-        ui = if (look == Looks.JACKET || mix) Looks.jacket else Looks.record
+        over = look == Looks.OVER
+        ui = if (look == Looks.JACKET || mix || over) Looks.jacket else Looks.record
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
@@ -291,7 +294,7 @@ class MainActivity : ControllerActivity() {
     }
 
     private fun clearRefs() {
-        turntable = null; jacketArt = null; nowTitle = null; nowArtist = null; nowPos = null; nowChip = null
+        turntable = null; jacketArt = null; overBg = null; nowTitle = null; nowArtist = null; nowPos = null; nowChip = null
         seek = null; tCur = null; tDur = null; playBtn = null; shufBtn = null; repBtn = null
         nextRow = null; nextTitle = null; nextLen = null
         listAdapter = null; pickConfirm = null; delBtn = null
@@ -413,6 +416,7 @@ class MainActivity : ControllerActivity() {
     // ───────────────────────── 再生中タブ
 
     private fun buildNow(): View {
+        if (over) return buildOverNow()
         if (land && !ui.jacket) {
             // レコード版・横向き：左半分に曲名と操作、右半分は大きなレコードで埋める（上下と右ははみ出す）
             val tt = TurntableView(this, ui.accent, bleed = true).also { turntable = it }
@@ -470,6 +474,70 @@ class MainActivity : ControllerActivity() {
                 addView(info, lin(MATCH, WRAP).apply { topMargin = px(18f) })
             }
         }
+    }
+
+    /** 5 ジャケット＋パネル：ぼかしたジャケットを画面いっぱいに敷き、大きなジャケットの手前に半透明の操作パネルを重ねる */
+    private fun buildOverNow(): View {
+        val root = FrameLayout(this)
+        overBg = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        root.addView(overBg, FrameLayout.LayoutParams(MATCH, MATCH))
+        root.addView(View(this).apply { setBackgroundColor(0x4D000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        val panel = FrameLayout(this).apply {
+            background = roundRect(0x99101418.toInt(), pxf(26f), px(1f), 0x40FFFFFF)
+            setPadding(px(18f), px(16f), px(18f), px(12f))
+            addView(buildNowInfo(), FrameLayout.LayoutParams(MATCH, WRAP))
+        }
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            outlineProvider = roundOutline(pxf(18f))
+            clipToOutline = true
+            elevation = pxf(14f)
+            contentDescription = "ジャケット（タップで操作パネルを隠す・出す）"
+            jacketArt = this
+            setOnClickListener {
+                val show = panel.visibility != View.VISIBLE
+                panel.animate().cancel()
+                if (show) {
+                    panel.alpha = 0f
+                    panel.visibility = View.VISIBLE
+                    panel.animate().alpha(1f).setDuration(200).start()
+                } else {
+                    panel.animate().alpha(0f).setDuration(200).withEndAction { panel.visibility = View.INVISIBLE }.start()
+                }
+            }
+        }
+        val box = SquareBox(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(art, FrameLayout.LayoutParams(WRAP, WRAP,
+                if (land) Gravity.CENTER_VERTICAL or Gravity.END else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+        }
+        val content = if (land) {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                setPadding(px(20f), px(16f), px(20f), px(16f))
+                addView(box, lin(0, MATCH, 0.85f))
+                // パネルをジャケットの右側に少し重ねる
+                addView(panel, lin(0, WRAP, 1.15f).apply { marginStart = -px(40f) })
+            }
+        } else {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                setPadding(px(18f), px(18f), px(18f), px(12f))
+                addView(box, lin(MATCH, 0, 1f))
+                // パネルをジャケットの下の部分に重ねる
+                addView(panel, lin(MATCH, WRAP).apply { topMargin = -px(56f) })
+            }
+        }
+        root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
+        return root
     }
 
     private fun buildNowInfo(): View {
@@ -541,7 +609,7 @@ class MainActivity : ControllerActivity() {
         cell(repBtn!!)
         controls.addView(row, lin(MATCH, WRAP).apply { topMargin = px(6f) })
 
-        if (ui.jacket) {
+        if (ui.jacket && !over) {
             controls.background = panel()
             controls.setPadding(px(14f), px(10f), px(14f), px(12f))
         }
@@ -644,6 +712,11 @@ class MainActivity : ControllerActivity() {
 
     private fun applyArtToViews() {
         val a = art
+        overBg?.let { bg ->
+            // 小さく縮めてから引き伸ばすと、ぼかしたような背景になる（どのAndroidでも動いて軽い）
+            val src = a ?: Art.scene(sceneIndex(artSeed), 128)
+            bg.setImageBitmap(Bitmap.createScaledBitmap(src, 24, 24, true))
+        }
         turntable?.fallback = if (mix) Art.scene(sceneIndex(artSeed), 600) else null
         turntable?.art = a
         jacketArt?.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 600))
@@ -1293,9 +1366,16 @@ class MainActivity : ControllerActivity() {
         })
 
         section("デザイン")
-        val looks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), 0) }
         val cur = Prefs.look(this)
-        listOf(Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色", Looks.MIX to "1+4 ミックス").forEachIndexed { i, (key, label) ->
+        var looks = LinearLayout(this)
+        listOf(
+            Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色",
+            Looks.MIX to "1+4 ミックス", Looks.OVER to "5 ジャケット＋パネル"
+        ).forEachIndexed { i, (key, label) ->
+            if (i % 2 == 0) {
+                looks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(8f)) }
+                col.addView(looks)
+            }
             val on = cur == key
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -1319,9 +1399,8 @@ class MainActivity : ControllerActivity() {
                 text = if (on) "使用中" else "タップで切り替え"
                 gravity = Gravity.CENTER
             })
-            looks.addView(card, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
+            looks.addView(card, lin(0, WRAP, 1f).apply { if (i % 2 == 1) marginStart = px(8f) })
         }
-        col.addView(looks)
 
         section("表示")
         val full = Switch(this).apply {
@@ -1420,7 +1499,16 @@ class MainActivity : ControllerActivity() {
                 c.drawRoundRect(r, pxf(12f), pxf(12f), p)
                 p.shader = null
                 val s = h * 0.56f
-                if (key == Looks.MIX) {
+                if (key == Looks.OVER) {
+                    // ぼかし背景・大きなジャケット・手前の半透明パネル
+                    val js = w * 0.62f
+                    c.drawBitmap(Art.scene(0, 256, 0.1f), null, RectF((w - js) / 2, h * 0.06f, (w + js) / 2, h * 0.06f + js), p)
+                    p.color = 0x99101418.toInt()
+                    c.drawRoundRect(RectF(w * 0.1f, h * 0.56f, w * 0.9f, h * 0.94f), h * 0.06f, h * 0.06f, p)
+                    p.color = Color.WHITE
+                    c.drawRect(RectF(w * 0.18f, h * 0.66f, w * 0.6f, h * 0.7f), p)
+                    c.drawCircle(w / 2, h * 0.82f, h * 0.06f, p)
+                } else if (key == Looks.MIX) {
                     // ジャケットの後ろから半透明のレコードがのぞく
                     val jx = w * 0.5f - s * 0.74f
                     val rr = s * 0.47f
