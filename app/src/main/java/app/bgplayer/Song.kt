@@ -13,7 +13,9 @@ data class Song(
     val uri: Uri,
     val title: String,
     val artist: String,
-    val durationMs: Long
+    val durationMs: Long,
+    val fileName: String = "",
+    val path: String = ""
 ) {
     override fun toString(): String = title
 
@@ -41,7 +43,9 @@ object MusicLibrary {
             MediaStore.Audio.Media._ID,
             MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.DURATION
+            MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DISPLAY_NAME,
+            MediaStore.Audio.Media.DATA
         )
         val out = ArrayList<Song>()
         try {
@@ -56,6 +60,9 @@ object MusicLibrary {
                 val iTitle = c.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)
                 val iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val iName = c.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
+                @Suppress("DEPRECATION")
+                val iData = c.getColumnIndex(MediaStore.Audio.Media.DATA)
                 while (c.moveToNext()) {
                     val id = c.getLong(iId)
                     val artist = c.getString(iArtist)
@@ -64,7 +71,9 @@ object MusicLibrary {
                         uri = ContentUris.withAppendedId(base, id),
                         title = c.getString(iTitle) ?: "曲名なし",
                         artist = if (artist == null || artist == "<unknown>") "" else artist,
-                        durationMs = c.getLong(iDur)
+                        durationMs = c.getLong(iDur),
+                        fileName = (if (iName >= 0) c.getString(iName) else null) ?: "",
+                        path = (if (iData >= 0) c.getString(iData) else null) ?: ""
                     )
                 }
             }

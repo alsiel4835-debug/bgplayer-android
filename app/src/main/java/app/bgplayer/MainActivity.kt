@@ -863,7 +863,14 @@ class MainActivity : ControllerActivity() {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(if (land) 60f else 16f)) }
         scroll.addView(col)
-        col.addView(header("プレイリスト", chip("${lists.size}件")))
+        col.addView(header("プレイリスト", tv(13f, ui.ink, bold = true).apply {
+            text = "書き出し・読み込み"
+            minHeight = px(44f)
+            gravity = Gravity.CENTER
+            setPadding(px(12f), 0, px(12f), 0)
+            background = pressable(roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(18f)), pxf(18f))
+            setOnClickListener { backupDialog() }
+        }))
         val add = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -1332,6 +1339,15 @@ class MainActivity : ControllerActivity() {
             startActivity(Intent(this, LockPlayerActivity::class.java))
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
 
+        section("プレイリストのバックアップ")
+        col.addView(tv(13.5f, ui.mute).apply {
+            text = "プレイリストを小さなテキストファイル（.m3u8、1件数KB）として書き出せます。曲のファイルは入りません。入れ直しや機種変更のときは、読み込むと元に戻ります。"
+            setLineSpacing(0f, 1.5f)
+            setPadding(px(22f), 0, px(22f), px(6f))
+        })
+        col.addView(pill("書き出し・読み込み", false, 44f) { backupDialog() },
+            lin(WRAP, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
+
         section("ライブラリ")
         col.addView(tv(14f, ui.ink).apply {
             text = "${songs.size}曲（Musicフォルダなどから自動で読み込み）\nプレイリスト ${lists.size}件"
@@ -1414,6 +1430,86 @@ class MainActivity : ControllerActivity() {
         if (missing.isEmpty()) startLibrary() else requestPermissions(missing.toTypedArray(), 1)
     }
 
+    // ───────────────────────── プレイリストの書き出し・読み込み
+
+    private fun backupDialog() {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("プレイリストのバックアップ")
+            .setItems(arrayOf("すべて書き出す（保存するフォルダを選ぶ）", "読み込む（.m3u / .m3u8 を選ぶ）")) { _, which ->
+                try {
+                    if (which == 0) {
+                        if (lists.isEmpty()) {
+                            toast("書き出すプレイリストがありません")
+                            return@setItems
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), REQ_EXPORT)
+                    } else {
+                        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(i, REQ_IMPORT)
+                    }
+                } catch (e: Exception) {
+                    toast("ファイルを選ぶ画面を開けませんでした")
+                }
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK || data == null) return
+        when (requestCode) {
+            REQ_EXPORT -> {
+                val tree = data.data ?: return
+                val snapshot = lists.toList()
+                Thread {
+                    val n = PlaylistIO.exportAll(this, tree, snapshot) { songsOf(it) }
+                    runOnUiThread { toast(if (n > 0) "${n}件のプレイリストを書き出しました" else "書き出せませんでした") }
+                }.start()
+            }
+            REQ_IMPORT -> {
+                val uris = ArrayList<android.net.Uri>()
+                data.clipData?.let { cd -> for (k in 0 until cd.itemCount) uris += cd.getItemAt(k).uri }
+                if (uris.isEmpty()) data.data?.let { uris += it }
+                val all = songs
+                Thread {
+                    val got = uris.mapNotNull { PlaylistIO.read(this, it, all) }
+                    runOnUiThread { addImported(got) }
+                }.start()
+            }
+        }
+    }
+
+    private fun addImported(got: List<PlaylistIO.Imported>) {
+        if (got.isEmpty()) {
+            toast("読み込めませんでした")
+            return
+        }
+        var missing = 0
+        for (im in got) {
+            var name = im.name
+            var k = 2
+            while (lists.any { it.name == name }) name = "${im.name} ($k)".also { k++ }
+            val np = Playlist(PlaylistStore.nextId(lists), name, im.songs.distinctBy { it.id }.map { Entry(it.id, it.key) }.toMutableList())
+            lists.add(np)
+            missing += im.missing
+        }
+        savePlaylists()
+        toast("${got.size}件読み込みました" + if (missing > 0) "（見つからない曲 ${missing}曲）" else "")
+        if (tab == Tab.LISTS) {
+            ls = LS.HOME
+            showTab(Tab.LISTS)
+        }
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         startLibrary()
@@ -1490,5 +1586,7 @@ class MainActivity : ControllerActivity() {
         private const val NORMAL = 0
         private const val PICK = 1
         private const val DETAIL = 2
+        private const val REQ_EXPORT = 10
+        private const val REQ_IMPORT = 11
     }
 }
