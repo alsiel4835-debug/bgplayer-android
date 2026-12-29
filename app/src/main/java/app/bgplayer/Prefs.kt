@@ -1,9 +1,21 @@
 package app.bgplayer
 
 import android.content.Context
+import android.content.SharedPreferences
 
 object Prefs {
-    private fun sp(c: Context) = c.getSharedPreferences("bgplayer", Context.MODE_PRIVATE)
+    fun sp(c: Context): SharedPreferences = c.getSharedPreferences("bgplayer", Context.MODE_PRIVATE)
+
     fun wallpaper(c: Context): Boolean = sp(c).getBoolean("wallpaper", false)
     fun setWallpaper(c: Context, on: Boolean) = sp(c).edit().putBoolean("wallpaper", on).apply()
+
+    /** 見た目：Looks.RECORD か Looks.JACKET */
+    fun look(c: Context): String = sp(c).getString("look", Looks.RECORD) ?: Looks.RECORD
+    fun setLook(c: Context, v: String) = sp(c).edit().putString("look", v).apply()
+
+    /** いま流している曲の並び（すべての曲／どのプレイリストか） */
+    fun queueName(c: Context): String = sp(c).getString("queueName", "") ?: ""
+    fun queueList(c: Context): Long = sp(c).getLong("queueList", -1L)
+    fun setQueue(c: Context, name: String, listId: Long) =
+        sp(c).edit().putString("queueName", name).putLong("queueList", listId).apply()
 }

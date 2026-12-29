@@ -17,6 +17,9 @@ data class Song(
 ) {
     override fun toString(): String = title
 
+    /** 番号が変わったときに同じ曲を探すための目印 */
+    val key: String get() = "$title|$artist|${durationMs / 1000}"
+
     fun toMediaItem(): MediaItem =
         MediaItem.Builder()
             .setMediaId(id.toString())
