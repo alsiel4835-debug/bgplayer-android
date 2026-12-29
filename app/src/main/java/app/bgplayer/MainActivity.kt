@@ -94,6 +94,10 @@ class MainActivity : ControllerActivity() {
     private var nextTitle: TextView? = null
     private var nextLen: TextView? = null
     private var dragging = false
+    private var nowTimer: View? = null
+    private var nowTimerIcon: ImageView? = null
+    private var nowTimerText: TextView? = null
+    private var nowTimerBtn: ImageView? = null
 
     // 一覧タブの部品
     private var listAdapter: BaseAdapter? = null
@@ -325,6 +329,7 @@ class MainActivity : ControllerActivity() {
         turntable = null; jacketArt = null; overBg = null; nowTitle = null; nowArtist = null; nowPos = null; nowChip = null
         seek = null; tCur = null; tDur = null; playBtn = null; shufBtn = null; repBtn = null
         nextRow = null; nextTitle = null; nextLen = null
+        nowTimer = null; nowTimerIcon = null; nowTimerText = null; nowTimerBtn = null
         listAdapter = null; pickConfirm = null; delBtn = null
         tmMM = null; tmSS = null; tmDigits = null; tmCards = emptyList(); tmColon = emptyList(); tmTicks = emptyList()
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
@@ -580,6 +585,23 @@ class MainActivity : ControllerActivity() {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         nowPos = tv(13f, ui.mute).also { top.addView(it, lin(0, WRAP, 1f)) }
         nowChip = chip("").also { top.addView(it, lin(WRAP, WRAP).apply { marginStart = px(8f) }) }
+        // タイマーが動いているときだけ、残り時間と一時停止ボタンを出す（タップでタイマー画面へ）
+        val tPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(px(10f), 0, px(4f), 0)
+            minimumHeight = px(36f)
+            visibility = View.GONE
+            setOnClickListener { showTab(Tab.TIMER) }
+        }
+        nowTimerIcon = ImageView(this).also { tPill.addView(it, lin(px(16f), px(16f))) }
+        nowTimerText = tv(13.5f, ui.ink, bold = true).apply {
+            typeface = Typeface.create("sans-serif-condensed", Typeface.BOLD)
+        }.also { tPill.addView(it, lin(WRAP, WRAP).apply { marginStart = px(6f) }) }
+        nowTimerBtn = iconBtn(Icon.PAUSE, ui.ink, 32f, 9f, "タイマーを一時停止") { timerToggle(); refreshNowTimer() }
+            .also { tPill.addView(it, lin(px(32f), px(32f)).apply { marginStart = px(2f) }) }
+        nowTimer = tPill
+        top.addView(tPill, lin(WRAP, WRAP).apply { marginStart = px(8f) })
         col.addView(top)
         nowTitle = tv(if (land) 22f else 26f, ui.ink, black = true).apply { maxLines = if (land) 1 else 2; ellipsize = TextUtils.TruncateAt.END }
         col.addView(nowTitle, lin(MATCH, WRAP).apply { topMargin = px(10f) })
@@ -1632,6 +1654,26 @@ class MainActivity : ControllerActivity() {
             if (mu.src == "none") "" else " · ${if (mu.shuffle) "ランダム" else "順番"} · 音量${mu.volume}%"
     }
 
+    /** 再生中画面の小さなタイマー表示を更新する */
+    private fun refreshNowTimer() {
+        val pill = nowTimer ?: return
+        Pomodoro.load(this)
+        val active = Pomodoro.running || !Pomodoro.fresh(this)
+        pill.visibility = if (active) View.VISIBLE else View.GONE
+        nowChip?.visibility = if (active) View.GONE else if ((controller?.mediaItemCount ?: 0) > 0) View.VISIBLE else View.GONE
+        if (!active) return
+        val acc = tAccent()
+        val secs = (Pomodoro.remaining(this) + 999) / 1000
+        val label = "${Pomodoro.phase.label} ${String.format("%02d:%02d", secs / 60, secs % 60)}"
+        nowTimerText?.text = label
+        nowTimerText?.setTextColor(acc)
+        nowTimerIcon?.setImageDrawable(IconDrawable(Icon.TIMER, acc))
+        pill.background = pressable(roundRect(0x47000000, pxf(18f), px(1f), acc), pxf(18f))
+        pill.contentDescription = "タイマー ${Pomodoro.phase.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
+        nowTimerBtn?.setImageDrawable(IconDrawable(if (Pomodoro.running) Icon.PAUSE else Icon.PLAY, ui.ink))
+        nowTimerBtn?.contentDescription = if (Pomodoro.running) "タイマーを一時停止" else "タイマーを再開"
+    }
+
     private fun timerToggle() {
         Pomodoro.load(this)
         if (Pomodoro.running) {
@@ -1640,7 +1682,7 @@ class MainActivity : ControllerActivity() {
         } else {
             val fresh = Pomodoro.fresh(this)
             Pomodoro.start(this)
-            TimerService.sync(this, if (fresh) TimerService.M_PHASE else TimerService.M_RESUME)
+            TimerService.sync(this, if (fresh) TimerService.M_START else TimerService.M_RESUME)
         }
         refreshTimer()
     }
@@ -2215,6 +2257,7 @@ class MainActivity : ControllerActivity() {
 
     override fun onTick() {
         if (tab == Tab.TIMER) refreshTimer()
+        if (tab == Tab.NOW) refreshNowTimer()
         val c = controller ?: return
         val dur = c.duration
         val pos = c.currentPosition

@@ -34,7 +34,11 @@ class TimerService : Service() {
         const val ACTION_SKIP = "app.bgplayer.timer.SKIP"
         const val EXTRA_MUSIC = "music"
 
-        /** 曲の扱い：phase＝今の時間の曲に切り替え／resume＝続きを再生／pause＝止める／restore＝止めて音量を元に戻す */
+        /**
+         * 曲の扱い：start＝タイマーを始めた（曲が流れていればそのまま）／phase＝作業と休憩が切り替わった／
+         * resume＝続きを再生／pause＝止める／restore＝止めて音量を元に戻す
+         */
+        const val M_START = "start"
         const val M_PHASE = "phase"
         const val M_RESUME = "resume"
         const val M_PAUSE = "pause"
@@ -243,7 +247,38 @@ class TimerService : Service() {
 
     private fun doMusic(kind: String) {
         when (kind) {
-            M_PHASE -> applyPhaseMusic()
+            M_START -> {
+                val m = Pomodoro.music(this, Pomodoro.phase)
+                if (m.src == "none") {
+                    doMusic(M_PAUSE)
+                    return
+                }
+                withController { c ->
+                    // もう曲が流れていれば、別の曲には変えずにそのまま流す（音量だけ合わせる）
+                    if (c.isPlaying && c.mediaItemCount > 0) fadeTo(c, m.volume / 100f, 1200)
+                    else applyPhaseMusic()
+                }
+            }
+            M_PHASE -> {
+                val m = Pomodoro.music(this, Pomodoro.phase)
+                if (m.src == "none") {
+                    doMusic(M_PAUSE)
+                    return
+                }
+                val other = Pomodoro.music(this, if (Pomodoro.phase == Pomodoro.Phase.WORK) Pomodoro.Phase.SHORT else Pomodoro.Phase.WORK)
+                withController { c ->
+                    if (m.src == other.src && c.mediaItemCount > 0) {
+                        // 作業と休憩で同じ曲の設定なら、今の曲を止めずに音量だけ変える
+                        if (!c.isPlaying) {
+                            c.volume = 0f
+                            c.play()
+                        }
+                        fadeTo(c, m.volume / 100f, 2000)
+                    } else {
+                        applyPhaseMusic()
+                    }
+                }
+            }
             M_RESUME -> {
                 val m = Pomodoro.music(this, Pomodoro.phase)
                 if (m.src == "none") return
