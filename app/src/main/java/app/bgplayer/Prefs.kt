@@ -21,6 +21,10 @@ object Prefs {
     fun brightness(c: Context): Int = sp(c).getInt("brightness", -1)
     fun setBrightness(c: Context, v: Int) = sp(c).edit().putInt("brightness", v).apply()
 
+    /** シークバーの下に、今の位置と曲の長さ（秒数）を出す。最初はオン */
+    fun seekTimes(c: Context): Boolean = sp(c).getBoolean("seekTimes", true)
+    fun setSeekTimes(c: Context, on: Boolean) = sp(c).edit().putBoolean("seekTimes", on).apply()
+
     /** タイマーを表示する（メニューに出し、再生中画面をタイマーと曲の2つに分ける）。最初はオン */
     fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
     fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()

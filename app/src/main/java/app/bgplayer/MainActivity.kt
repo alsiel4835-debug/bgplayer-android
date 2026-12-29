@@ -664,6 +664,8 @@ class MainActivity : ControllerActivity() {
             card.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(px(20f), 0, 0, 0)
+                // 題名と歌手は、上の端とシークバーのちょうど真ん中に
+                addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                 addView(names, lin(MATCH, WRAP))
                 addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                 addView(splitSeek, lin(MATCH, WRAP).apply { bottomMargin = px(6f) })
@@ -884,7 +886,8 @@ class MainActivity : ControllerActivity() {
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(10f), 0, px(10f), 0) }
         tCur = tv(12f, ColorUtils.setAlphaComponent(ink, 0xB3)).also { times.addView(it, lin(0, WRAP, 1f)) }
         tDur = tv(12f, ColorUtils.setAlphaComponent(ink, 0xB3)).also { times.addView(it) }
-        col.addView(times)
+        // 設定で秒数を消しているときは、バーだけにする
+        if (Prefs.seekTimes(this)) col.addView(times)
         return col
     }
 
@@ -1242,7 +1245,7 @@ class MainActivity : ControllerActivity() {
         val times = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(4f), 0, px(4f), 0) }
         tCur = tv(12f, ui.mute).also { times.addView(it, lin(0, WRAP, 1f)) }
         tDur = tv(12f, ui.mute).also { times.addView(it) }
-        controls.addView(times)
+        if (Prefs.seekTimes(this)) controls.addView(times)
 
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         // 再生ボタンの枠だけ広くして、狭い画面でも丸がつぶれないようにする
@@ -2675,6 +2678,20 @@ class MainActivity : ControllerActivity() {
             setLineSpacing(0f, 1.4f)
             setPadding(px(22f), px(2f), px(22f), px(4f))
         })
+
+        col.addView(Switch(this).apply {
+            text = "シークバーの下に秒数（今の位置・曲の長さ）を出す"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.seekTimes(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { b, on ->
+                Prefs.setSeekTimes(this@MainActivity, on)
+                (b as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
 
         // 画面を消さない（アプリを開いている間だけ）
         col.addView(tv(14f, ui.ink, bold = true).apply {
