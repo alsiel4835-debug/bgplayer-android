@@ -137,6 +137,10 @@ class MainActivity : ControllerActivity() {
     private var lastTintKey = Int.MIN_VALUE + 1
     // 時計・電池などが出たままになったときに隠し直すため
     private var barsSince = 0L
+    // 画面を消さない・明るさ
+    private var keepShown: Boolean? = null
+    private var screenTicks = 0
+    private var charging = false
     // 横向きのカセット：ふだんは操作を隠しておく
     private var tapeBare = true
     private var tapeParts: List<View> = emptyList()
@@ -2627,6 +2631,84 @@ class MainActivity : ControllerActivity() {
             setPadding(px(22f), px(2f), px(22f), px(4f))
         })
 
+        // 画面を消さない（アプリを開いている間だけ）
+        col.addView(tv(14f, ui.ink, bold = true).apply {
+            text = "画面を自動で消さない"
+            setPadding(px(22f), px(14f), px(22f), px(6f))
+        })
+        val curKeep = Prefs.keepOn(this)
+        val keepRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(4f)) }
+        listOf("off" to "オフ", "always" to "いつも", "charging" to "充電中", "timer" to "タイマー中").forEachIndexed { i, (key, label) ->
+            val on = curKeep == key
+            keepRow.addView(tv(13.5f, if (on) ui.onAccent else ui.ink, bold = true).apply {
+                text = label
+                gravity = Gravity.CENTER
+                minHeight = px(44f)
+                maxLines = 1
+                background = pressable(roundRect(if (on) ui.accent else 0, pxf(22f), px(1f), if (on) ui.accent else ui.line), pxf(22f))
+                contentDescription = "画面を消さない：$label" + if (on) "（使用中）" else ""
+                setOnClickListener {
+                    if (!on) {
+                        Prefs.setKeepOn(this@MainActivity, key)
+                        screenTicks = 0
+                        applyScreen()
+                        showTab(Tab.SETTINGS)
+                    }
+                }
+            }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(6f) })
+        }
+        col.addView(keepRow)
+        col.addView(tv(13f, ui.mute).apply {
+            text = "BGプレーヤーを開いている間だけ、画面がつけっぱなしになります。ほかのアプリに切り替えたり電源ボタンを押したりすると、いつもどおり消えます。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(4f), px(22f), px(4f))
+        })
+
+        // 明るさ（アプリを開いている間だけ）
+        val curB = Prefs.brightness(this)
+        val bText = tv(13f, ui.mute)
+        fun showB(v: Int) { bText.text = if (v < 0) "端末の明るさのまま" else "明るさ ${v}%" }
+        showB(curB)
+        val bar = SeekBar(this).apply {
+            max = 95
+            progress = (if (curB < 0) 50 else curB) - 5
+            isEnabled = curB >= 0
+            alpha = if (curB >= 0) 1f else 0.4f
+            progressTintList = ColorStateList.valueOf(ui.accent)
+            thumbTintList = ColorStateList.valueOf(ui.accent)
+            contentDescription = "アプリを開いている間の画面の明るさ"
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar, v: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    Prefs.setBrightness(this@MainActivity, v + 5)
+                    showB(v + 5)
+                    applyScreen()
+                }
+                override fun onStartTrackingTouch(sb: SeekBar) {}
+                override fun onStopTrackingTouch(sb: SeekBar) {}
+            })
+        }
+        col.addView(Switch(this).apply {
+            text = "アプリの明るさを自分で決める"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = curB >= 0
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { sw2, on ->
+                (sw2 as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
+                val v = if (on) bar.progress + 5 else -1
+                Prefs.setBrightness(this@MainActivity, v)
+                bar.isEnabled = on
+                bar.alpha = if (on) 1f else 0.4f
+                showB(v)
+                applyScreen()
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+        col.addView(bar, lin(MATCH, px(40f)).apply { setMargins(px(10f), 0, px(10f), 0) })
+        col.addView(bText.apply { setPadding(px(22f), 0, px(22f), px(4f)) })
+
         section("ロック画面")
         val sw = Switch(this).apply {
             text = "再生中の曲のジャケットを、ロック画面の壁紙にする"
@@ -2977,6 +3059,7 @@ class MainActivity : ControllerActivity() {
 
     override fun onTick() {
         keepBarsHidden()
+        applyScreen()
         refreshTimer()
         if (tab == Tab.NOW && timerOn) refreshNowTimer()
         val c = controller ?: return
@@ -3014,6 +3097,39 @@ class MainActivity : ControllerActivity() {
     override fun onResume() {
         super.onResume()
         applyImmersive(this)
+        screenTicks = 0
+        applyScreen()
+    }
+
+    /**
+     * アプリを開いている間の「画面を消さない」と「明るさ」を反映する。
+     * 充電中かどうかは5秒ごとに確かめる（電池の状態は、届いている最新の知らせを読むだけで軽い）。
+     */
+    private fun applyScreen() {
+        val mode = Prefs.keepOn(this)
+        if (mode == "charging" && screenTicks % 10 == 0) {
+            val st = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            charging = (st?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        }
+        screenTicks++
+        val on = when (mode) {
+            "always" -> true
+            "charging" -> charging
+            "timer" -> Pomodoro.running
+            else -> false
+        }
+        if (on != keepShown) {
+            keepShown = on
+            if (on) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        val b = Prefs.brightness(this)
+        val want = if (b < 0) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else b.coerceIn(5, 100) / 100f
+        val lp = window.attributes
+        if (lp.screenBrightness != want) {
+            lp.screenBrightness = want
+            window.attributes = lp
+        }
     }
 
     override fun onDestroy() {

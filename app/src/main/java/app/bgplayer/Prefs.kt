@@ -13,6 +13,14 @@ object Prefs {
     fun immersive(c: Context): Boolean = sp(c).getBoolean("immersive", true)
     fun setImmersive(c: Context, on: Boolean) = sp(c).edit().putBoolean("immersive", on).apply()
 
+    /** 画面を消さない：off（いつもどおり消える）／always（開いている間ずっと）／charging（充電中だけ）／timer（タイマーが動いている間だけ） */
+    fun keepOn(c: Context): String = sp(c).getString("keepOn", "off") ?: "off"
+    fun setKeepOn(c: Context, v: String) = sp(c).edit().putString("keepOn", v).apply()
+
+    /** アプリを開いている間の画面の明るさ（-1＝端末の設定のまま、5〜100＝その明るさ％） */
+    fun brightness(c: Context): Int = sp(c).getInt("brightness", -1)
+    fun setBrightness(c: Context, v: Int) = sp(c).edit().putInt("brightness", v).apply()
+
     /** タイマーを表示する（メニューに出し、再生中画面をタイマーと曲の2つに分ける）。最初はオン */
     fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
     fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()
