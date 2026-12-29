@@ -56,6 +56,10 @@ class MainActivity : ControllerActivity() {
     private lateinit var miniBar: ProgressBar
     private val tabItems = ArrayList<Triple<Tab, ImageView, TextView>>()
     private var glow: GlowView? = null
+    private lateinit var tabBar: LinearLayout
+    private var handle: ImageView? = null
+    private var land = false
+    private val hideBar = Runnable { setBarShown(false) }
 
     private var tab = Tab.NOW
     private var ls = LS.HOME
@@ -127,6 +131,7 @@ class MainActivity : ControllerActivity() {
             query = s.getString("q", "") ?: ""
         }
         lists = PlaylistStore.load(this)
+        land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         buildShell()
         showTab(tab)
         askPermissions()
@@ -165,10 +170,54 @@ class MainActivity : ControllerActivity() {
         body = FrameLayout(this)
         col.addView(body, lin(MATCH, 0, 1f))
         miniBox = buildMini()
-        col.addView(miniBox, lin(MATCH, WRAP).apply { setMargins(px(10f), px(4f), px(10f), px(6f)) })
-        col.addView(buildTabBar(), lin(MATCH, px(62f)))
-        root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        // 横向きでは左下に「^」ボタンを置くので、ミニプレーヤーはその分右に寄せる
+        col.addView(miniBox, lin(MATCH, WRAP).apply { setMargins(px(if (land) 76f else 10f), px(4f), px(10f), px(6f)) })
+        tabBar = buildTabBar()
+        if (land) {
+            // 横向き：タブはふだん隠し、左下の小さな「^」を押したときだけ下から出す
+            root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+            tabBar.background = roundRect(if (ui.jacket) 0xF2121418.toInt() else ui.bg, 0f, px(1f), ui.line)
+            tabBar.elevation = pxf(12f)
+            tabBar.visibility = View.GONE
+            root.addView(tabBar, FrameLayout.LayoutParams(MATCH, px(58f), Gravity.BOTTOM))
+            val h = ImageView(this).apply {
+                setImageDrawable(IconDrawable(Icon.UP, ui.ink))
+                setPadding(px(16f), px(12f), px(16f), px(12f))
+                background = pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
+                contentDescription = "メニュー（再生中・曲・プレイリスト・設定）を表示"
+                elevation = pxf(6f)
+                setOnClickListener { setBarShown(true) }
+            }
+            handle = h
+            root.addView(h, FrameLayout.LayoutParams(px(56f), px(44f), Gravity.BOTTOM or Gravity.START).apply {
+                setMargins(px(10f), 0, 0, px(8f))
+            })
+        } else {
+            col.addView(tabBar, lin(MATCH, px(62f)))
+            root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
+        }
         setContentView(root)
+    }
+
+    /** 横向きのときだけ：タブを出す／しまう（出してから5秒で自動的にしまう） */
+    private fun setBarShown(on: Boolean) {
+        if (!land) return
+        main.removeCallbacks(hideBar)
+        val off = px(58f).toFloat()
+        tabBar.animate().cancel()
+        if (on) {
+            tabBar.visibility = View.VISIBLE
+            tabBar.translationY = off
+            tabBar.animate().translationY(0f).setDuration(180).start()
+            handle?.visibility = View.GONE
+            main.postDelayed(hideBar, 5000)
+        } else {
+            if (tabBar.visibility != View.VISIBLE) return
+            tabBar.animate().translationY(off).setDuration(180).withEndAction {
+                tabBar.visibility = View.GONE
+                handle?.visibility = View.VISIBLE
+            }.start()
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -192,6 +241,7 @@ class MainActivity : ControllerActivity() {
                 setOnClickListener {
                     if (t == Tab.LISTS && tab == Tab.LISTS) ls = LS.HOME
                     showTab(t)
+                    setBarShown(false)
                 }
             }
             val icon = ImageView(this)
@@ -354,7 +404,6 @@ class MainActivity : ControllerActivity() {
     // ───────────────────────── 再生中タブ
 
     private fun buildNow(): View {
-        val land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val artView: View = if (ui.jacket) {
             ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
@@ -398,7 +447,7 @@ class MainActivity : ControllerActivity() {
         nowPos = tv(13f, ui.mute).also { top.addView(it, lin(0, WRAP, 1f)) }
         nowChip = chip("").also { top.addView(it, lin(WRAP, WRAP).apply { marginStart = px(8f) }) }
         col.addView(top)
-        nowTitle = tv(26f, ui.ink, black = true).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        nowTitle = tv(if (land) 22f else 26f, ui.ink, black = true).apply { maxLines = if (land) 1 else 2; ellipsize = TextUtils.TruncateAt.END }
         col.addView(nowTitle, lin(MATCH, WRAP).apply { topMargin = px(10f) })
         nowArtist = tv(15f, ui.mute).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         col.addView(nowArtist, lin(MATCH, WRAP).apply { topMargin = px(2f) })
@@ -449,7 +498,7 @@ class MainActivity : ControllerActivity() {
                 }
             }
         }
-        playBtn = iconBtn(Icon.PLAY, ui.onAccent, 72f, 22f, "再生") { togglePlay() }.apply {
+        playBtn = iconBtn(Icon.PLAY, ui.onAccent, if (land) 64f else 72f, if (land) 19f else 22f, "再生") { togglePlay() }.apply {
             background = pressableOval(oval(ui.accent))
             elevation = pxf(4f)
         }
@@ -466,6 +515,7 @@ class MainActivity : ControllerActivity() {
         }
         col.addView(controls, lin(MATCH, WRAP).apply { topMargin = px(14f) })
 
+        if (land) return col // 横向きは高さが足りないので「次の曲」は出さない
         val next = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -683,7 +733,7 @@ class MainActivity : ControllerActivity() {
             divider = null
             setSelector(android.R.color.transparent)
             clipToPadding = false
-            setPadding(px(8f), 0, px(8f), px(8f))
+            setPadding(px(8f), 0, px(8f), px(if (land) 56f else 8f))
             this.adapter = adapter
         }
         col.addView(lv, lin(MATCH, 0, 1f))
@@ -804,7 +854,7 @@ class MainActivity : ControllerActivity() {
 
     private fun buildListHome(): View {
         val scroll = ScrollView(this).apply { isFillViewport = true }
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(16f)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(if (land) 60f else 16f)) }
         scroll.addView(col)
         col.addView(header("プレイリスト", chip("${lists.size}件")))
         val add = LinearLayout(this).apply {
@@ -975,7 +1025,7 @@ class MainActivity : ControllerActivity() {
         col.addView(ListView(this).apply {
             divider = null
             setSelector(android.R.color.transparent)
-            setPadding(px(8f), 0, px(8f), px(8f))
+            setPadding(px(8f), 0, px(8f), px(if (land) 56f else 8f))
             clipToPadding = false
             this.adapter = adapter
         }, lin(MATCH, 0, 1f))
@@ -1057,7 +1107,7 @@ class MainActivity : ControllerActivity() {
         }
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(px(16f), px(10f), px(16f), px(6f))
+            setPadding(px(if (land) 76f else 16f), px(10f), px(16f), px(6f))
         }
         bar.addView(pill("キャンセル", false, 52f) {
             picks.clear()
@@ -1193,7 +1243,7 @@ class MainActivity : ControllerActivity() {
 
     private fun buildSettings(): View {
         val scroll = ScrollView(this)
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(24f)) }
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(if (land) 60f else 24f)) }
         scroll.addView(col)
         col.addView(header("設定", null))
 
@@ -1403,6 +1453,7 @@ class MainActivity : ControllerActivity() {
         if (observing) contentResolver.unregisterContentObserver(observer)
         main.removeCallbacks(reloadTask)
         main.removeCallbacks(disarm)
+        main.removeCallbacks(hideBar)
         super.onDestroy()
     }
 
