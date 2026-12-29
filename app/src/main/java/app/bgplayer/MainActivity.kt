@@ -1842,7 +1842,8 @@ class MainActivity : ControllerActivity() {
     private fun refreshNowTimer() {
         val pill = nowTimer ?: return
         Pomodoro.load(this)
-        val active = Pomodoro.running || !Pomodoro.fresh(this)
+        // タイマーを表示しない設定のときは、小さな表示も出さない
+        val active = timerOn && (Pomodoro.running || !Pomodoro.fresh(this))
         pill.visibility = if (active) View.VISIBLE else View.GONE
         nowChip?.visibility = if (active) View.GONE else if ((controller?.mediaItemCount ?: 0) > 0) View.VISIBLE else View.GONE
         if (!active) return
@@ -2080,6 +2081,12 @@ class MainActivity : ControllerActivity() {
             setPadding(px(4f), px(8f), px(4f), px(8f))
             setOnCheckedChangeListener { _, on ->
                 Prefs.setTimerOn(this@MainActivity, on)
+                if (!on) {
+                    // 隠すときは、動いているタイマーも止める（曲はそのまま流し、音量だけ元に戻す）
+                    Pomodoro.reset(this@MainActivity)
+                    if (TimerService.alive) TimerService.sync(this@MainActivity, TimerService.M_NONE)
+                    controller?.let { if (it.volume < 1f) it.volume = 1f }
+                }
                 recreate()
             }
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), 0) })
