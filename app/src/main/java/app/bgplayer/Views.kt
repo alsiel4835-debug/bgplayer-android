@@ -26,6 +26,7 @@ import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 enum class Icon { PLAY, PAUSE, PREV, NEXT, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, CLOSE, UP, BACK, NOTE, LIST, PLAYLIST, GEAR, SEARCH, CHECK }
 
@@ -152,7 +153,7 @@ class SquareBox(context: Context) : FrameLayout(context) {
  * 盤とラベルは一度だけ絵にしておき、あとは角度を変えて描き直すだけなので軽い。
  * 一時停止すると少しずつ減速して止まり、画面が見えていないときは描かない。
  */
-class TurntableView(context: Context, private val accent: Int) : View(context) {
+class TurntableView(context: Context, private val accent: Int, private val bleed: Boolean = false) : View(context) {
     private val plinth = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF24222A.toInt() }
     private val bmp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -186,7 +187,7 @@ class TurntableView(context: Context, private val accent: Int) : View(context) {
 
     private var angle = 0f
     private var speed = 0f
-    private var arm = -4f
+    private var armF = 0f // 針の位置（0＝外側の溝、1＝内側）
     private var last = 0L
     private val motion = ValueAnimator.areAnimatorsEnabled()
     private val full = 360f / 1800f // 33⅓回転：1周1.8秒
@@ -205,10 +206,33 @@ class TurntableView(context: Context, private val accent: Int) : View(context) {
         val h = height.toFloat()
         val s = min(w, h)
         if (s <= 0f) return
-        val ox = (w - s) / 2f
-        val oy = (h - s) / 2f
-        rect.set(ox, oy, ox + s, oy + s)
-        c.drawRoundRect(rect, s * 0.06f, s * 0.06f, plinth)
+        // 盤の中心・半径と、トーンアームの付け根
+        val cx: Float
+        val cy: Float
+        val r: Float
+        val px: Float
+        val py: Float
+        val u: Float // 線の太さなどの基準
+        if (bleed) {
+            // 横向き用：画面の右半分を埋めるほど大きく、上下と右は画面の外へはみ出す
+            cx = w * 0.58f
+            cy = h * 0.5f
+            r = h * 0.62f
+            px = w * 0.93f
+            py = h * 0.07f
+            u = h
+        } else {
+            val ox = (w - s) / 2f
+            val oy = (h - s) / 2f
+            rect.set(ox, oy, ox + s, oy + s)
+            c.drawRoundRect(rect, s * 0.06f, s * 0.06f, plinth)
+            cx = ox + s * 0.46f
+            cy = oy + s * 0.5f
+            r = s * 0.42f
+            px = ox + s * 0.88f
+            py = oy + s * 0.13f
+            u = s
+        }
 
         val now = SystemClock.uptimeMillis()
         val dt = if (last == 0L) 16f else (now - last).coerceIn(0L, 64L).toFloat()
@@ -217,13 +241,11 @@ class TurntableView(context: Context, private val accent: Int) : View(context) {
         speed += (target - speed) * min(1f, dt / 420f)
         if (abs(speed - target) < full * 0.01f) speed = target
         angle = (angle + speed * dt) % 360f
-        val armTarget = if (hasTrack) 10f + 16f * progress else -4f
-        arm = if (motion) arm + (armTarget - arm) * min(1f, dt / 300f) else armTarget
-        if (abs(arm - armTarget) < 0.05f) arm = armTarget
+        val armTarget = if (hasTrack) progress else 0f
+        armF = if (motion) armF + (armTarget - armF) * min(1f, dt / 300f) else armTarget
+        if (abs(armF - armTarget) < 0.001f) armF = armTarget
+        val arm = armF
 
-        val r = s * 0.42f
-        val cx = ox + s * 0.46f
-        val cy = oy + s * 0.5f
         ensure(r.toInt())
         c.save()
         c.rotate(angle, cx, cy)
@@ -247,7 +269,7 @@ class TurntableView(context: Context, private val accent: Int) : View(context) {
         c.drawCircle(cx, cy, r * 0.035f, p)
         p.color = 0xFFD9D4DE.toInt()
         c.drawCircle(cx, cy, r * 0.014f, p)
-        drawArm(c, ox, oy, s)
+        drawArm(c, cx, cy, r, px, py, u)
 
         when {
             speed == 0f && arm == armTarget -> last = 0L
@@ -313,29 +335,51 @@ class TurntableView(context: Context, private val accent: Int) : View(context) {
         }
     }
 
-    private fun drawArm(c: Canvas, ox: Float, oy: Float, s: Float) {
-        val px = ox + s * 0.88f
-        val py = oy + s * 0.13f
-        val len = s * 0.6f
-        val th = Math.toRadians(arm.toDouble())
-        val mx = px - len * 0.8f * sin(th).toFloat()
-        val my = py + len * 0.8f * cos(th).toFloat()
-        val th2 = th + 0.45
-        val hx = mx - len * 0.2f * sin(th2).toFloat()
-        val hy = my + len * 0.2f * cos(th2).toFloat()
+    /**
+     * トーンアーム。付け根(px,py)から長さ len の腕の先（針）が、盤の中心から rr の溝に乗る位置を計算して描く。
+     * 曲がないときは盤の外側に休ませる。
+     */
+    private fun drawArm(c: Canvas, cx: Float, cy: Float, r: Float, px: Float, py: Float, u: Float) {
+        val dx = px - cx
+        val dy = py - cy
+        val d = sqrt(dx * dx + dy * dy)
+        val rrMin = r * 0.42f
+        val len = max(d * 0.9f, d - rrMin + u * 0.02f)
+        var nx = px - len * sin(Math.toRadians(-4.0)).toFloat()
+        var ny = py + len * cos(Math.toRadians(-4.0)).toFloat()
+        if (hasTrack) {
+            val rr = r * (0.88f - 0.46f * armF)
+            // 円（中心C・半径rr）と円（中心P・半径len）の交点のうち、盤の右下側
+            val a = (rr * rr - len * len + d * d) / (2f * d)
+            val hh = rr * rr - a * a
+            if (hh > 0f) {
+                val hgt = sqrt(hh)
+                val bx = cx + a * dx / d
+                val by = cy + a * dy / d
+                val ox1 = bx - hgt * dy / d
+                val oy1 = by + hgt * dx / d
+                val ox2 = bx + hgt * dy / d
+                val oy2 = by - hgt * dx / d
+                val cross1 = dx * (oy1 - cy) - dy * (ox1 - cx)
+                if (cross1 > 0f) { nx = ox1; ny = oy1 } else { nx = ox2; ny = oy2 }
+            }
+        }
+        // 腕と、先端の針の部品（ヘッドシェル）
+        val mx = px + (nx - px) * 0.8f
+        val my = py + (ny - py) * 0.8f
         p.style = Paint.Style.FILL
         p.color = 0xFF3A3640.toInt()
-        c.drawCircle(px, py, s * 0.065f, p)
+        c.drawCircle(px, py, u * 0.065f, p)
         p.color = 0xFFD9D4DE.toInt()
-        c.drawCircle(px, py, s * 0.03f, p)
+        c.drawCircle(px, py, u * 0.03f, p)
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = s * 0.018f
+        p.strokeWidth = u * 0.018f
         c.drawLine(px, py, mx, my, p)
-        c.drawLine(mx, my, hx, hy, p)
-        p.strokeWidth = s * 0.042f
+        c.drawLine(mx, my, nx, ny, p)
+        p.strokeWidth = u * 0.042f
         p.color = 0xFFBFB8C6.toInt()
-        c.drawLine(hx - (hx - mx) * 0.4f, hy - (hy - my) * 0.4f, hx, hy, p)
+        c.drawLine(nx - (nx - mx) * 0.5f, ny - (ny - my) * 0.5f, nx, ny, p)
         p.style = Paint.Style.FILL
     }
 }

@@ -410,6 +410,21 @@ class MainActivity : ControllerActivity() {
     // ───────────────────────── 再生中タブ
 
     private fun buildNow(): View {
+        if (land && !ui.jacket) {
+            // レコード版・横向き：左半分に曲名と操作、右半分は大きなレコードで埋める（上下と右ははみ出す）
+            val tt = TurntableView(this, ui.accent, bleed = true).also { turntable = it }
+            val info = buildNowInfo()
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(FrameLayout(this@MainActivity).apply {
+                    // 下に左下の「^」ボタンの分だけ余白をとる
+                    setPadding(px(24f), px(12f), px(12f), px(52f))
+                    addView(info, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER_VERTICAL))
+                }, lin(0, MATCH, 1f))
+                addView(tt, lin(0, MATCH, 1f))
+            }
+        }
         val artView: View = if (ui.jacket) {
             ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
