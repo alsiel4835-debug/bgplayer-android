@@ -125,6 +125,17 @@ class MainActivity : ControllerActivity() {
     private var fuseTimerBar: ProgressBar? = null
     private var tapeKeyViews: List<TextView> = emptyList()
     private var tapeKeysShown: Boolean? = null
+    // 分割（ウォークマンII風）の部品。色を「ジャケットに合わせる」ときは曲が変わるたびに塗り直す
+    private var splitAuto = false
+    private var splitCard: View? = null
+    private var splitPills: List<Pair<ImageView, Icon>> = emptyList()
+    private var splitTicks: List<View> = emptyList()
+    private var splitInk = Color.WHITE
+    private var splitLit = -1
+    private var lastTint: Tint? = null
+    private var lastTintKey = Int.MIN_VALUE + 1
+    // 時計・電池などが出たままになったときに隠し直すため
+    private var barsSince = 0L
     // 横向きのカセット：ふだんは操作を隠しておく
     private var tapeBare = true
     private var tapeParts: List<View> = emptyList()
@@ -368,6 +379,7 @@ class MainActivity : ControllerActivity() {
         comboBar = null
         fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
         linkBtn = null; linkShown = null; fuseTimerBar = null; tapeKeyViews = emptyList(); tapeKeysShown = null
+        splitAuto = false; splitCard = null; splitPills = emptyList(); splitTicks = emptyList(); splitLit = -1
         main.removeCallbacks(tapeHide); tapeParts = emptyList(); tapeBare = true
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
@@ -576,16 +588,16 @@ class MainActivity : ControllerActivity() {
      * タイマーの数字をタップすると、タイマー画面（リセット・次へ・設定）に移る。
      */
     private fun buildSplit(): View {
-        val (_, body, ink) = bodies[Prefs.bodyColor(this).coerceIn(0, bodies.size - 1)]
-        val soft = if (Color.luminance(body) > 0.5f) 0x1F000000 else 0x29FFFFFF
+        val pick = Prefs.bodyColor(this)
+        splitAuto = pick < 0
         val card = LinearLayout(this).apply {
             orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             setPadding(px(18f), px(18f), px(18f), px(18f))
-            background = roundRect(body, pxf(26f), px(1f), 0x22FFFFFF)
             elevation = pxf(12f)
         }
-        nowTitle = tv(if (land) 20f else 22f, ink, black = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        nowArtist = tv(13f, ColorUtils.setAlphaComponent(ink, 0xBF)).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        splitCard = card
+        nowTitle = tv(if (land) 20f else 22f, Color.WHITE, black = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        nowArtist = tv(13f, Color.WHITE).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
         val names = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(nowTitle, lin(MATCH, WRAP))
@@ -602,32 +614,31 @@ class MainActivity : ControllerActivity() {
         val square = SquareBox(this).apply { addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)) }
         // 再生の段：やわらかい丸い板のボタン
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fun pillBtn(icon: Icon, desc: String, filled: Boolean, onClick: () -> Unit) = ImageView(this).apply {
-            setImageDrawable(IconDrawable(icon, if (filled) body else ink))
+        fun pillBtn(desc: String, onClick: () -> Unit) = ImageView(this).apply {
             val pd = px(15f)
             setPadding(pd, pd, pd, pd)
-            background = pressable(roundRect(if (filled) ink else soft, pxf(27f)), pxf(27f))
             contentDescription = desc
             setOnClickListener { onClick() }
         }
-        row.addView(pillBtn(Icon.PREV, "前の曲", false) { controller?.seekToPrevious() }, lin(0, px(54f), 1f))
-        linkBtn = pillBtn(Icon.PLAY, "タイマーと曲を開始", true) { timerToggle() }
-        linkIcon = body
-        row.addView(linkBtn, lin(0, px(54f), 1.6f).apply { marginStart = px(10f); marginEnd = px(10f) })
-        row.addView(pillBtn(Icon.NEXT, "次の曲", false) { controller?.seekToNext() }, lin(0, px(54f), 1f))
-        // タイマーと、どこまで進んだかのバー
-        fuseTimerTxt = tv(if (land) 30f else 34f, ink, bold = true).apply {
+        val prevB = pillBtn("前の曲") { controller?.seekToPrevious() }
+        val playB = pillBtn("タイマーと曲を開始") { timerToggle() }
+        val nextB = pillBtn("次の曲") { controller?.seekToNext() }
+        row.addView(prevB, lin(0, px(54f), 1f))
+        row.addView(playB, lin(0, px(54f), 1.6f).apply { marginStart = px(10f); marginEnd = px(10f) })
+        row.addView(nextB, lin(0, px(54f), 1f))
+        linkBtn = playB
+        splitPills = listOf(prevB to Icon.PREV, playB to Icon.PLAY, nextB to Icon.NEXT)
+        // タイマー（色で作業か休憩かがわかる）と、前と同じ20個の目盛りのバー
+        fuseTimerTxt = tv(if (land) 30f else 34f, Color.WHITE, bold = true).apply {
             typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
             minHeight = px(48f)
             gravity = Gravity.CENTER_VERTICAL
             background = pressable(null, pxf(10f))
             setOnClickListener { showTab(Tab.TIMER) }
         }
-        fuseTimerBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 1000
-            progressTintList = ColorStateList.valueOf(ink)
-            progressBackgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 0x40))
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        splitTicks = (0 until 20).map {
+            View(this).also { v -> ticks.addView(v, lin(0, px(8f), 1f).apply { if (it > 0) marginStart = px(3f) }) }
         }
         if (land) {
             card.addView(square, lin(0, MATCH, 1f))
@@ -638,20 +649,46 @@ class MainActivity : ControllerActivity() {
                 addView(View(this@MainActivity), lin(MATCH, 0, 1f))
                 addView(row, lin(MATCH, WRAP))
                 addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(10f) })
-                addView(fuseTimerBar, lin(MATCH, px(6f)).apply { topMargin = px(4f) })
+                addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(4f) })
             }, lin(0, MATCH, 1.15f))
         } else {
             card.addView(names, lin(MATCH, WRAP))
             card.addView(square, lin(MATCH, 0, 1f).apply { topMargin = px(14f); bottomMargin = px(16f) })
             card.addView(row, lin(MATCH, WRAP))
             card.addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(14f) })
-            card.addView(fuseTimerBar, lin(MATCH, px(6f)).apply { topMargin = px(6f) })
+            card.addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(6f) })
         }
+        val fixed = bodies.getOrNull(pick)?.second
+        // ジャケットに合わせるとき、今の曲の色がまだ出ていなければ作り直してもらう
+        if (splitAuto && lastTintKey != artKey) artKey = Int.MIN_VALUE
+        applySplitBody(fixed ?: lastTint?.glow ?: 0xFF3A3840.toInt())
         refreshFuse()
         return FrameLayout(this).apply {
             setPadding(px(16f), px(12f), px(16f), px(if (land) 56f else 14f))
             addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+    }
+
+    /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
+    private fun applySplitBody(body: Int) {
+        val card = splitCard ?: return
+        val pick = bodies.getOrNull(Prefs.bodyColor(this))
+        val ink = pick?.third ?: if (ColorUtils.calculateLuminance(body) > 0.45) 0xFF1E1E22.toInt() else 0xFFF6F3EE.toInt()
+        splitInk = ink
+        val soft = if (ColorUtils.calculateLuminance(body) > 0.45) 0x1F000000 else 0x29FFFFFF
+        card.background = roundRect(body, pxf(26f), px(1f), 0x22FFFFFF)
+        nowTitle?.setTextColor(ink)
+        nowArtist?.setTextColor(ColorUtils.setAlphaComponent(ink, 0xBF))
+        for ((b, icon) in splitPills) {
+            val filled = b === linkBtn
+            b.background = pressable(roundRect(if (filled) ink else soft, pxf(27f)), pxf(27f))
+            if (!filled) b.setImageDrawable(IconDrawable(icon, ink))
+        }
+        linkIcon = body
+        linkShown = null
+        splitLit = -1
+        refreshLink()
+        refreshFuse()
     }
 
     /**
@@ -965,8 +1002,18 @@ class MainActivity : ControllerActivity() {
             f.songFrac = if (dur > 0) pos.toFloat() / dur else 0f
             f.track = String.format("%02d", (c?.currentMediaItemIndex ?: 0) + 1)
         }
-        fuseTimerTxt?.text = if (f == null) "${p.label}  $txt" else txt
-        if (f is RingFuseView) fuseTimerTxt?.setTextColor(acc)
+        fuseTimerTxt?.text = txt
+        if (f is RingFuseView || f == null) fuseTimerTxt?.setTextColor(acc)
+        if (splitTicks.isNotEmpty()) {
+            // 前と同じ20個の目盛り：進んだ分だけ、作業・休憩の色で光る
+            val lit = (tf * 20).toInt().coerceIn(0, 20)
+            val key = lit * 2 + if (p == Pomodoro.Phase.WORK) 0 else 1
+            if (key != splitLit) {
+                splitLit = key
+                val off = ColorUtils.setAlphaComponent(splitInk, 0x40)
+                splitTicks.forEachIndexed { i, v -> v.background = roundRect(if (i < lit) acc else off, pxf(3f)) }
+            }
+        }
         fuseTimerTxt?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
         fuseTimerBar?.progress = (tf * 1000).toInt()
         fuseSongTxt?.text = if (dur > 0) "${fmtMs(pos)} / ${fmtMs(dur)}" else "--:--"
@@ -1249,16 +1296,19 @@ class MainActivity : ControllerActivity() {
             return
         }
         val jacket = ui.jacket
+        val splitAuto = splitAuto
         Thread {
             val b = Art.decodeScaled(data, 900)
-            val t = if (jacket) Art.tintOf(b, seed) else null
+            val t = if (jacket || splitAuto) Art.tintOf(b, seed) else null
             runOnUiThread { if (artKey == key && !isDestroyed) setArt(b, t) }
         }.start()
     }
 
     private fun setArt(b: Bitmap?, t: Tint?) {
         art = b
+        if (t != null) { lastTint = t; lastTintKey = artKey }
         applyArtToViews()
+        if (splitAuto && t != null) applySplitBody(t.glow)
         if (ui.jacket && t != null) {
             glow?.setTint(t, true)
             setBars(t.bg)
@@ -1923,7 +1973,16 @@ class MainActivity : ControllerActivity() {
 
     private val amberWork = 0xFFF4B740.toInt()
     private val amberBreak = 0xFF6FD3B0.toInt()
-    private fun tAccent() = if (Pomodoro.phase == Pomodoro.Phase.WORK) amberWork else amberBreak
+    /** タイマーの色の候補（設定で作業中・休憩中それぞれ選べる） */
+    private val phaseColors = listOf(
+        "黄" to 0xFFF4B740.toInt(), "緑" to 0xFF6FD3B0.toInt(), "赤" to 0xFFFF6B5A.toInt(), "青" to 0xFF6FB7FF.toInt(),
+        "紫" to 0xFFB98EE8.toInt(), "桃" to 0xFFF28BB8.toInt(), "白" to 0xFFF2EFE9.toInt()
+    )
+    private fun phaseColor(work: Boolean): Int {
+        val i = if (work) Prefs.workColor(this) else Prefs.breakColor(this)
+        return phaseColors.getOrNull(i)?.second ?: if (work) amberWork else amberBreak
+    }
+    private fun tAccent() = phaseColor(Pomodoro.phase == Pomodoro.Phase.WORK)
     private fun tCard() = if (ui.jacket) 0xD91A1C22.toInt() else 0xFF1E1E22.toInt()
 
     private fun buildTimer(): View {
@@ -2452,6 +2511,20 @@ class MainActivity : ControllerActivity() {
                 val curBody = Prefs.bodyColor(this)
                 val colors = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), px(10f), px(16f), 0); gravity = Gravity.CENTER_VERTICAL }
                 colors.addView(tv(13f, ui.mute).apply { text = "本体の色" }, lin(WRAP, WRAP).apply { marginEnd = px(10f) })
+                val autoOn = curBody < 0
+                colors.addView(tv(12f, if (autoOn) ui.onAccent else ui.ink, bold = true).apply {
+                    text = "ジャケット"
+                    gravity = Gravity.CENTER
+                    setPadding(px(10f), 0, px(10f), 0)
+                    background = pressable(roundRect(if (autoOn) ui.accent else 0, pxf(20f), px(1f), if (autoOn) ui.accent else ui.line), pxf(20f))
+                    contentDescription = "ジャケットの色に合わせる" + if (autoOn) "（使用中）" else ""
+                    setOnClickListener {
+                        if (!autoOn) {
+                            Prefs.setBodyColor(this@MainActivity, -1)
+                            showTab(Tab.SETTINGS)
+                        }
+                    }
+                }, lin(WRAP, px(40f)).apply { marginEnd = px(8f) })
                 bodies.forEachIndexed { i, (name, bodyC, _) ->
                     val on = i == curBody
                     colors.addView(View(this).apply {
@@ -2471,11 +2544,35 @@ class MainActivity : ControllerActivity() {
                 }
                 col.addView(colors)
             }
+            // 作業中・休憩中のタイマーの色
+            listOf(true to "作業の色", false to "休憩の色").forEach { (work, label) ->
+                val cur = if (work) Prefs.workColor(this) else Prefs.breakColor(this)
+                val line = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(px(16f), px(10f), px(16f), 0) }
+                line.addView(tv(13f, ui.mute).apply { text = label }, lin(px(66f), WRAP))
+                phaseColors.forEachIndexed { i, (name, col2) ->
+                    val on = i == cur
+                    line.addView(View(this).apply {
+                        background = pressableOval(android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(col2)
+                            setStroke(px(if (on) 3f else 1f), if (on) ui.ink else ui.line)
+                        })
+                        contentDescription = "$label：$name" + if (on) "（使用中）" else ""
+                        setOnClickListener {
+                            if (!on) {
+                                if (work) Prefs.setWorkColor(this@MainActivity, i) else Prefs.setBreakColor(this@MainActivity, i)
+                                showTab(Tab.SETTINGS)
+                            }
+                        }
+                    }, lin(px(34f), px(34f)).apply { if (i > 0) marginStart = px(8f) })
+                }
+                col.addView(line)
+            }
             col.addView(tv(13f, ui.mute).apply {
                 text = when (curStyle) {
                     "cd" -> "CD：ふたの中で、今の曲のジャケットを刷ったCDが回ります。手前の液晶に曲の番号と残り時間。"
                     "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面。上の銀色のキーは押し込まれます。横向きでは、触るまでカセットだけを表示します。"
-                    "split" -> "分割：色を選べる1枚の板に、題名・ジャケット・再生・タイマー・進み具合のバー。タイマーの数字をタップするとタイマー画面へ。"
+                    "split" -> "分割：1枚の板に、題名・ジャケット・再生・タイマー・進み具合の目盛り。板の色はふだんジャケットに合わせて変わります。タイマーの数字と目盛りの色で、作業中か休憩中かがわかります。数字をタップするとタイマー画面へ。"
                     else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
                 } + "\nタイマーと曲は連動しています。再生ボタンや絵・ジャケットをタップすると、タイマーと曲がいっしょに始まり、いっしょに止まります。"
                 setLineSpacing(0f, 1.4f)
@@ -2854,6 +2951,7 @@ class MainActivity : ControllerActivity() {
     }
 
     override fun onTick() {
+        keepBarsHidden()
         refreshTimer()
         if (tab == Tab.NOW && timerOn) refreshNowTimer()
         val c = controller ?: return
@@ -2868,6 +2966,29 @@ class MainActivity : ControllerActivity() {
         turntable?.progress = frac
         if (miniBox.visibility == View.VISIBLE) miniBar.progress = (frac * 1000).toInt()
         comboBar?.progress = (frac * 1000).toInt()
+    }
+
+    /**
+     * 全画面表示のときに、時計・電池やホームボタンが出たままになっていたら、3秒後に隠し直す。
+     * （端末によっては、通知を引き出したあとなどに戻らないことがあるため）
+     */
+    private fun keepBarsHidden() {
+        if (!Prefs.immersive(this) || !hasWindowFocus()) { barsSince = 0L; return }
+        val ins = androidx.core.view.ViewCompat.getRootWindowInsets(window.decorView) ?: return
+        val shown = ins.isVisible(androidx.core.view.WindowInsetsCompat.Type.statusBars()) ||
+            ins.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
+        if (!shown) { barsSince = 0L; return }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (barsSince == 0L) barsSince = now
+        else if (now - barsSince > 3000) {
+            barsSince = 0L
+            applyImmersive(this)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyImmersive(this)
     }
 
     override fun onDestroy() {

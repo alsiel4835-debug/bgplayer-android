@@ -24,9 +24,15 @@ object Prefs {
     }
     fun setComboStyle(c: Context, v: String) = sp(c).edit().putString("comboStyle", v).apply()
 
-    /** 分割の画面の本体の色（0＝ブラック、1＝グレー、2＝レッド、3＝ブルー、4＝クリーム） */
-    fun bodyColor(c: Context): Int = sp(c).getInt("bodyColor", 0)
-    fun setBodyColor(c: Context, v: Int) = sp(c).edit().putInt("bodyColor", v).apply()
+    /** 分割の画面の本体の色（-1＝ジャケットに合わせる、0＝ブラック、1＝グレー、2＝レッド、3＝ブルー、4＝クリーム） */
+    fun bodyColor(c: Context): Int = sp(c).getInt("bodyColor2", -1)
+    fun setBodyColor(c: Context, v: Int) = sp(c).edit().putInt("bodyColor2", v).apply()
+
+    /** タイマーの色（作業中・休憩中）。Looks の PHASE_COLORS の番号 */
+    fun workColor(c: Context): Int = sp(c).getInt("workColor", 0)
+    fun breakColor(c: Context): Int = sp(c).getInt("breakColor", 1)
+    fun setWorkColor(c: Context, v: Int) = sp(c).edit().putInt("workColor", v).apply()
+    fun setBreakColor(c: Context, v: Int) = sp(c).edit().putInt("breakColor", v).apply()
 
     /** 見た目：Looks.RECORD か Looks.JACKET */
     fun look(c: Context): String = sp(c).getString("look", Looks.RECORD) ?: Looks.RECORD
