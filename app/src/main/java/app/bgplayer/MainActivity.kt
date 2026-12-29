@@ -1363,6 +1363,14 @@ class MainActivity : ControllerActivity() {
         col.addView(pill("書き出し・読み込み", false, 44f) { backupDialog() },
             lin(WRAP, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
 
+        section("アプリの更新")
+        col.addView(tv(14f, ui.ink).apply {
+            text = "いまの版：${Updater.installedVersion(this@MainActivity)}"
+            setPadding(px(22f), 0, px(22f), px(4f))
+        })
+        col.addView(pill("更新を確認", false, 44f) { checkUpdate() },
+            lin(WRAP, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
+
         section("ライブラリ")
         col.addView(tv(14f, ui.ink).apply {
             text = "${songs.size}曲（Musicフォルダなどから自動で読み込み）\nプレイリスト ${lists.size}件"
@@ -1443,6 +1451,84 @@ class MainActivity : ControllerActivity() {
         if (Build.VERSION.SDK_INT >= 33) need += Manifest.permission.POST_NOTIFICATIONS
         val missing = need.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) startLibrary() else requestPermissions(missing.toTypedArray(), 1)
+    }
+
+    // ───────────────────────── アプリの更新
+
+    private fun dialog() = AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+
+    private fun checkUpdate() {
+        toast("新しい版を確認しています…")
+        Thread {
+            val latest = Updater.latestVersion()
+            val now = Updater.installedVersion(this)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                when {
+                    latest == null -> toast("確認できませんでした。インターネットにつながっているか確かめてください")
+                    latest <= now -> dialog().setTitle("最新版です").setMessage("いまの版（$now）が最新です。").setPositiveButton("OK", null).show()
+                    else -> dialog().setTitle("新しい版があります")
+                        .setMessage("いまの版：$now\n新しい版：$latest\n\nダウンロードしてインストールしますか？プレイリストや設定はそのまま残ります。")
+                        .setPositiveButton("更新する") { _, _ -> startUpdate() }
+                        .setNegativeButton("あとで", null)
+                        .show()
+                }
+            }
+        }.start()
+    }
+
+    private fun startUpdate() {
+        // このアプリからのインストールが許可されていなければ、先に設定画面へ
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            dialog().setTitle("インストールの許可が必要です")
+                .setMessage("次の画面で「この提供元のアプリを許可」をオンにして、戻ってからもう一度「更新を確認」を押してください。最初の1回だけです。")
+                .setPositiveButton("設定を開く") { _, _ ->
+                    try {
+                        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:$packageName")))
+                    } catch (e: Exception) {
+                        toast("設定画面を開けませんでした")
+                    }
+                }
+                .setNegativeButton("キャンセル", null)
+                .show()
+            return
+        }
+        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            isIndeterminate = true
+        }
+        val label = tv(14f, Color.WHITE).apply { text = "ダウンロードしています…" }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(24f), px(16f), px(24f), px(8f))
+            addView(label)
+            addView(bar, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+        }
+        val d = dialog().setTitle("更新").setView(box).setCancelable(false).show()
+        Thread {
+            val f = Updater.download(this) { p ->
+                runOnUiThread {
+                    if (p >= 0) {
+                        bar.isIndeterminate = false
+                        bar.progress = p
+                        label.text = "ダウンロードしています… $p%"
+                    }
+                }
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                d.dismiss()
+                if (f == null) {
+                    toast("ダウンロードできませんでした。もう一度お試しください")
+                } else {
+                    try {
+                        Updater.install(this, f)
+                    } catch (e: Exception) {
+                        toast("インストール画面を開けませんでした")
+                    }
+                }
+            }
+        }.start()
     }
 
     // ───────────────────────── プレイリストの書き出し・読み込み
