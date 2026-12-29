@@ -13,6 +13,10 @@ object Prefs {
     fun immersive(c: Context): Boolean = sp(c).getBoolean("immersive", true)
     fun setImmersive(c: Context, on: Boolean) = sp(c).edit().putBoolean("immersive", on).apply()
 
+    /** タイマーを表示する（メニューに出し、再生中画面をタイマーと曲の2つに分ける）。最初はオン */
+    fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
+    fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()
+
     /** 見た目：Looks.RECORD か Looks.JACKET */
     fun look(c: Context): String = sp(c).getString("look", Looks.RECORD) ?: Looks.RECORD
     fun setLook(c: Context, v: String) = sp(c).edit().putString("look", v).apply()

@@ -41,7 +41,7 @@ import androidx.media3.common.Player
 
 class MainActivity : ControllerActivity() {
     private enum class Tab(val label: String, val icon: Icon) {
-        NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), LISTS("プレイリスト", Icon.PLAYLIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
+        NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
     }
 
     private enum class LS { HOME, DETAIL, PICK }
@@ -107,6 +107,9 @@ class MainActivity : ControllerActivity() {
 
     // タイマータブの部品
     private var tsSettings = false
+    private var timerOn = true // 設定「タイマーを表示する」
+    private var songsMode = 0 // 曲タブ：0＝曲の一覧、1＝プレイリスト
+    private var comboBar: ProgressBar? = null
     private var tmMM: TextView? = null
     private var tmSS: TextView? = null
     private var tmDigits: View? = null
@@ -151,13 +154,16 @@ class MainActivity : ControllerActivity() {
         mix = look == Looks.MIX
         over = look == Looks.OVER
         ui = if (look == Looks.JACKET || mix || over) Looks.jacket else Looks.record
+        timerOn = Prefs.timerOn(this)
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
+            songsMode = s.getInt("songsMode", 0)
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
             curListId = s.getLong("list", -1L)
             query = s.getString("q", "") ?: ""
         }
         if (intent?.getStringExtra("tab") == "TIMER") tab = Tab.TIMER
+        if (tab == Tab.TIMER && !timerOn) tab = Tab.NOW
         lists = PlaylistStore.load(this)
         land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         buildShell()
@@ -168,7 +174,7 @@ class MainActivity : ControllerActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getStringExtra("tab") == "TIMER") {
+        if (intent.getStringExtra("tab") == "TIMER" && timerOn) {
             tsSettings = false
             showTab(Tab.TIMER)
         }
@@ -180,6 +186,7 @@ class MainActivity : ControllerActivity() {
         outState.putString("ls", ls.name)
         outState.putLong("list", curListId)
         outState.putString("q", query)
+        outState.putInt("songsMode", songsMode)
     }
 
     override fun onStart() {
@@ -281,14 +288,14 @@ class MainActivity : ControllerActivity() {
             if (!ui.jacket) background = roundRect(ui.bg, 0f, px(1f), ui.line)
         }
         tabItems.clear()
-        for (t in Tab.values()) {
+        for (t in Tab.values().filter { it != Tab.TIMER || timerOn }) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 background = pressable(null, pxf(16f))
                 contentDescription = t.label
                 setOnClickListener {
-                    if (t == Tab.LISTS && tab == Tab.LISTS) ls = LS.HOME
+                    if (t == Tab.SONGS && tab == Tab.SONGS) ls = LS.HOME
                     showTab(t)
                     setBarShown(false)
                 }
@@ -318,9 +325,8 @@ class MainActivity : ControllerActivity() {
         clearRefs()
         body.removeAllViews()
         val v = when (t) {
-            Tab.NOW -> buildNow()
-            Tab.SONGS -> buildSongs()
-            Tab.LISTS -> buildLists()
+            Tab.NOW -> if (timerOn) buildCombo() else buildNow()
+            Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
             Tab.TIMER -> buildTimer()
             Tab.SETTINGS -> buildSettings()
         }
@@ -338,6 +344,7 @@ class MainActivity : ControllerActivity() {
         nowTimer = null; nowTimerIcon = null; nowTimerText = null; nowTimerBtn = null
         listAdapter = null; pickConfirm = null; delBtn = null
         tmMM = null; tmSS = null; tmDigits = null; tmCards = emptyList(); tmColon = emptyList(); tmTicks = emptyList()
+        comboBar = null
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
         delArmed = false
@@ -350,9 +357,9 @@ class MainActivity : ControllerActivity() {
             showTab(Tab.TIMER)
             return
         }
-        if (tab == Tab.LISTS && ls != LS.HOME) {
+        if (tab == Tab.SONGS && songsMode == 1 && ls != LS.HOME) {
             ls = if (ls == LS.PICK && findList(curListId) != null) LS.DETAIL else LS.HOME
-            showTab(Tab.LISTS)
+            showLists()
             return
         }
         if (tab != Tab.NOW) {
@@ -520,6 +527,177 @@ class MainActivity : ControllerActivity() {
                 addView(info, lin(MATCH, WRAP).apply { topMargin = px(18f) })
             }
         }
+    }
+
+    /**
+     * タイマーを表示する設定のときの「再生中」画面。
+     * 縦向きは上半分がタイマー・下半分が曲、横向きは左がタイマー・右が曲。
+     * 曲はジャケットの上に、小さな半透明の操作パネルを重ねる。
+     */
+    private fun buildCombo(): View {
+        Pomodoro.load(this)
+        if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
+
+        // ── タイマー（時間と、開始・停止などだけ）
+        val timer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        val phaseRow = tv(14f, ui.mute, bold = true).apply {
+            gravity = Gravity.CENTER
+            minHeight = px(40f)
+            setPadding(px(14f), 0, px(14f), 0)
+            background = pressable(null, pxf(16f))
+            setOnClickListener { showTab(Tab.TIMER) }
+        }
+        tmInfo = phaseRow
+        timer.addView(phaseRow, lin(WRAP, WRAP))
+        val digits = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        val big = if (land) 76f else 72f
+        val cardH = if (land) 118f else 112f
+        val (cm, tm) = digitCard(big, cardH)
+        val (cs, ts) = digitCard(big, cardH)
+        tmMM = tm; tmSS = ts; tmCards = listOf(cm, cs)
+        digits.addView(cm, lin(px(128f), px(cardH)))
+        val colon = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            val d1 = View(this@MainActivity); val d2 = View(this@MainActivity)
+            addView(d1, lin(px(8f), px(8f)).apply { bottomMargin = px(18f) })
+            addView(d2, lin(px(8f), px(8f)))
+            tmColon = listOf(d1, d2)
+        }
+        digits.addView(colon, lin(px(24f), MATCH))
+        digits.addView(cs, lin(px(128f), px(cardH)))
+        tmDigits = digits
+        timer.addView(digits, lin(WRAP, WRAP).apply { topMargin = px(6f) })
+        val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        tmTicks = (0 until 20).map {
+            View(this).also { v -> ticks.addView(v, lin(0, px(8f), 1f).apply { if (it > 0) marginStart = px(3f) }) }
+        }
+        timer.addView(ticks, lin(px(280f), WRAP).apply { topMargin = px(14f) })
+        val ctrl = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        ctrl.addView(iconBtn(Icon.REPEAT, ui.ink, 48f, 13f, "タイマーをリセット") { timerReset() }.apply {
+            background = pressableOval(oval(tCard()))
+        })
+        tmBtn = TextView(this).apply {
+            textSize = 17f
+            gravity = Gravity.CENTER
+            setTextColor(0xFF121214.toInt())
+            typeface = Typeface.DEFAULT_BOLD
+            setOnClickListener { timerToggle() }
+        }
+        ctrl.addView(tmBtn, lin(px(132f), px(52f)).apply { marginStart = px(16f); marginEnd = px(16f) })
+        ctrl.addView(iconBtn(Icon.NEXT, ui.ink, 48f, 14f, "次の時間へ進む") { timerSkip() }.apply {
+            background = pressableOval(oval(tCard()))
+        })
+        timer.addView(ctrl, lin(WRAP, WRAP).apply { topMargin = px(16f) })
+
+        // ── 曲（ジャケットと、その上の小さな半透明の操作パネル）
+        val art = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        jacketArt = art
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(12f), px(8f), px(12f), px(8f))
+            background = roundRect(0x8C101418.toInt(), pxf(16f), px(1f), 0x33FFFFFF)
+        }
+        nowTitle = tv(13.5f, Color.WHITE, bold = true).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        panel.addView(nowTitle)
+        nowArtist = tv(11.5f, 0xD9FFFFFF.toInt()).apply { maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
+        panel.addView(nowArtist)
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        row.addView(iconBtn(Icon.PREV, Color.WHITE, 40f, 11f, "前の曲") { controller?.seekToPrevious() })
+        playBtn = iconBtn(Icon.PLAY, ui.onAccent, 44f, 13f, "再生") { togglePlay() }.apply {
+            background = pressableOval(oval(ui.accent))
+        }
+        row.addView(playBtn, lin(px(44f), px(44f)).apply { marginStart = px(8f); marginEnd = px(8f) })
+        row.addView(iconBtn(Icon.NEXT, Color.WHITE, 40f, 11f, "次の曲") { controller?.seekToNext() })
+        comboBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressTintList = ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = ColorStateList.valueOf(0x40FFFFFF)
+        }
+        row.addView(comboBar, lin(0, px(3f), 1f).apply { marginStart = px(12f) })
+        panel.addView(row, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+
+        val square = FrameLayout(this).apply {
+            outlineProvider = roundOutline(pxf(20f))
+            clipToOutline = true
+            elevation = pxf(10f)
+            addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(panel, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(10f), 0, px(10f), px(10f)) })
+        }
+        val music = SquareBox(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(square, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
+        }
+
+        return if (land) {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                clipChildren = false
+                addView(FrameLayout(this@MainActivity).apply {
+                    setPadding(px(12f), px(8f), px(12f), px(52f))
+                    addView(timer, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
+                }, lin(0, MATCH, 1f))
+                addView(FrameLayout(this@MainActivity).apply {
+                    clipChildren = false
+                    setPadding(px(12f), px(16f), px(20f), px(16f))
+                    addView(music, FrameLayout.LayoutParams(MATCH, MATCH))
+                }, lin(0, MATCH, 1f))
+            }
+        } else {
+            LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                clipChildren = false
+                addView(FrameLayout(this@MainActivity).apply {
+                    setPadding(px(16f), px(12f), px(16f), px(4f))
+                    addView(timer, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.CENTER))
+                }, lin(MATCH, 0, 1f))
+                addView(FrameLayout(this@MainActivity).apply {
+                    clipChildren = false
+                    setPadding(px(28f), px(8f), px(28f), px(20f))
+                    addView(music, FrameLayout.LayoutParams(MATCH, MATCH))
+                }, lin(MATCH, 0, 1f))
+            }
+        }
+    }
+
+    /** 曲タブの見出し：「曲」と「プレイリスト」を切り替える */
+    private fun songsHeader(right: View?): LinearLayout {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(px(20f), px(18f), px(20f), px(12f))
+        }
+        listOf(0 to "曲", 1 to "プレイリスト").forEach { (mode, label) ->
+            val on = songsMode == mode
+            row.addView(tv(if (on) 26f else 18f, if (on) ui.ink else ui.mute, black = on, bold = !on).apply {
+                text = label
+                minHeight = px(44f)
+                gravity = Gravity.BOTTOM
+                setPadding(0, 0, px(18f), px(2f))
+                contentDescription = label + if (on) "（表示中）" else "に切り替え"
+                if (!on) setOnClickListener {
+                    songsMode = mode
+                    ls = LS.HOME
+                    showTab(Tab.SONGS)
+                }
+            })
+        }
+        row.addView(View(this), lin(0, 1, 1f))
+        if (right != null) row.addView(right, lin(WRAP, WRAP).apply { bottomMargin = px(4f) })
+        return row
+    }
+
+    private fun showLists() {
+        songsMode = 1
+        showTab(Tab.SONGS)
     }
 
     /** 5 ジャケット＋パネル：ぼかしたジャケットを画面いっぱいに敷き、大きなジャケットの手前に半透明の操作パネルを重ねる */
@@ -863,7 +1041,7 @@ class MainActivity : ControllerActivity() {
 
     private fun buildSongs(): View {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(header("曲", chip("${songs.size}曲")))
+        col.addView(songsHeader(chip("${songs.size}曲")))
         val search = EditText(this).apply {
             setText(query)
             hint = "曲名・アーティストで検索"
@@ -1027,7 +1205,7 @@ class MainActivity : ControllerActivity() {
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(if (land) 60f else 16f)) }
         scroll.addView(col)
-        col.addView(header("プレイリスト", tv(13f, ui.ink, bold = true).apply {
+        col.addView(songsHeader(tv(13f, ui.ink, bold = true).apply {
             text = "書き出し・読み込み"
             minHeight = px(44f)
             gravity = Gravity.CENTER
@@ -1046,7 +1224,7 @@ class MainActivity : ControllerActivity() {
                     curListId = np.id
                     picks.clear()
                     ls = LS.PICK
-                    showTab(Tab.LISTS)
+                    showLists()
                 }
             }
         }
@@ -1076,7 +1254,7 @@ class MainActivity : ControllerActivity() {
                 setOnClickListener {
                     curListId = pl.id
                     ls = LS.DETAIL
-                    showTab(Tab.LISTS)
+                    showLists()
                 }
             }
             card.addView(MosaicView(this, !ui.jacket).apply { set(songsOf(pl)) }, lin(MATCH, WRAP))
@@ -1098,7 +1276,7 @@ class MainActivity : ControllerActivity() {
             minHeight = px(40f)
             gravity = Gravity.CENTER_VERTICAL
             background = pressable(null, pxf(12f))
-            setOnClickListener { ls = LS.HOME; showTab(Tab.LISTS) }
+            setOnClickListener { ls = LS.HOME; showLists() }
         })
         head.addView(tv(28f, ui.ink, black = true).apply { text = p.name })
         val visible = p.items.mapNotNull { e -> byId[e.songId]?.let { e to it } }
@@ -1127,7 +1305,7 @@ class MainActivity : ControllerActivity() {
         r2.addView(pill("＋ 曲を追加", false, 40f) {
             picks.clear()
             ls = LS.PICK
-            showTab(Tab.LISTS)
+            showLists()
         })
         r2.addView(pill("名前を変更", false, 40f) { renameDialog(p) }, lin(WRAP, WRAP).apply { marginStart = px(8f) })
         val del = pill("削除", false, 40f) {
@@ -1141,7 +1319,7 @@ class MainActivity : ControllerActivity() {
                 savePlaylists()
                 toast("「${p.name}」を削除しました（曲のファイルはそのままです）")
                 ls = LS.HOME
-                showTab(Tab.LISTS)
+                showLists()
             }
         }
         delBtn = del
@@ -1193,7 +1371,7 @@ class MainActivity : ControllerActivity() {
                     setOnClickListener {
                         p.items.remove(entry)
                         savePlaylists()
-                        showTab(Tab.LISTS)
+                        showLists()
                     }
                 }
                 return row.root
@@ -1219,7 +1397,7 @@ class MainActivity : ControllerActivity() {
         p.items[a] = p.items[b]
         p.items[b] = t
         savePlaylists()
-        showTab(Tab.LISTS)
+        showLists()
     }
 
     private fun styleDelete(v: TextView) {
@@ -1290,7 +1468,7 @@ class MainActivity : ControllerActivity() {
         bar.addView(pill("キャンセル", false, 52f) {
             picks.clear()
             ls = LS.DETAIL
-            showTab(Tab.LISTS)
+            showLists()
         })
         val ok = pill("", true, 52f) {
             if (picks.isEmpty()) return@pill
@@ -1306,7 +1484,7 @@ class MainActivity : ControllerActivity() {
             picks.clear()
             toast(if (added > 0) "${added}曲を追加しました" else "選んだ曲はすでに入っています")
             ls = LS.DETAIL
-            showTab(Tab.LISTS)
+            showLists()
         }
         pickConfirm = ok
         bar.addView(ok, lin(0, WRAP, 1f).apply { marginStart = px(10f) })
@@ -1383,7 +1561,7 @@ class MainActivity : ControllerActivity() {
                 savePlaylists()
                 if (Prefs.queueList(this) == p.id) Prefs.setQueue(this, "プレイリスト · $name", p.id)
                 d.dismiss()
-                showTab(Tab.LISTS)
+                showLists()
             }
         }
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
@@ -1891,6 +2069,26 @@ class MainActivity : ControllerActivity() {
             looks.addView(card, lin(0, WRAP, 1f).apply { if (i % 2 == 1) marginStart = px(8f) })
         }
 
+        section("タイマー")
+        col.addView(Switch(this).apply {
+            text = "タイマーを表示する"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = timerOn
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setTimerOn(this@MainActivity, on)
+                recreate()
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), 0) })
+        col.addView(tv(13f, ui.mute).apply {
+            text = "オンのときは、メニューに「タイマー」が出て、「再生中」の画面が上（横向きは左）にタイマー、下（横向きは右）に曲の画面になります。オフのときは、今までの再生中の画面です。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(2f), px(22f), px(4f))
+        })
+
         section("表示")
         val full = Switch(this).apply {
             text = "全画面表示（上の時計・電池と、下のホームボタンを隠す）"
@@ -2205,9 +2403,9 @@ class MainActivity : ControllerActivity() {
         }
         savePlaylists()
         toast("${got.size}件読み込みました" + if (missing > 0) "（見つからない曲 ${missing}曲）" else "")
-        if (tab == Tab.LISTS) {
+        if (tab == Tab.SONGS && songsMode == 1) {
             ls = LS.HOME
-            showTab(Tab.LISTS)
+            showLists()
         }
     }
 
@@ -2262,7 +2460,7 @@ class MainActivity : ControllerActivity() {
     }
 
     override fun onTick() {
-        if (tab == Tab.TIMER) refreshTimer()
+        refreshTimer()
         if (tab == Tab.NOW) refreshNowTimer()
         val c = controller ?: return
         val dur = c.duration
@@ -2275,6 +2473,7 @@ class MainActivity : ControllerActivity() {
         tDur?.text = fmtMs(dur)
         turntable?.progress = frac
         if (miniBox.visibility == View.VISIBLE) miniBar.progress = (frac * 1000).toInt()
+        comboBar?.progress = (frac * 1000).toInt()
     }
 
     override fun onDestroy() {
