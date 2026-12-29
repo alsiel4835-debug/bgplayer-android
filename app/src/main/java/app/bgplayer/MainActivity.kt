@@ -308,6 +308,16 @@ class MainActivity : ControllerActivity() {
         }
     }
 
+    /** 横向きの「^」ボタンの見た目：分割の再生中画面では、板の上に重ねる半透明（すりガラス風） */
+    private fun styleHandle() {
+        val h = handle ?: return
+        val glass = tab == Tab.NOW && timerOn && land && Prefs.comboStyle(this) == "split"
+        h.background = if (glass) pressable(roundRect(0x38FFFFFF, pxf(14f), px(1f), 0x66FFFFFF), pxf(14f))
+        else pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
+        h.elevation = if (glass) pxf(16f) else pxf(6f)
+        h.setImageDrawable(IconDrawable(if (tabBar.visibility == View.VISIBLE) Icon.DOWN else Icon.UP, if (glass) Color.WHITE else ui.ink))
+    }
+
     @Suppress("DEPRECATION")
     private fun setBars(color: Int) {
         window.statusBarColor = color
@@ -363,6 +373,7 @@ class MainActivity : ControllerActivity() {
             Tab.SETTINGS -> buildSettings()
         }
         body.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        styleHandle()
         updateTabBar()
         shownPlaying = null
         miniPlaying = null
@@ -663,8 +674,10 @@ class MainActivity : ControllerActivity() {
         if (splitAuto && lastTintKey != artKey) artKey = Int.MIN_VALUE
         applySplitBody(fixed ?: lastTint?.glow ?: 0xFF3A3840.toInt())
         refreshFuse()
+        // 横向きでは左下の「^」を半透明にして板の上に重ねるので、下の余白はとらない（全画面のときはできるだけ下まで）
+        val bottom = if (!land) 14f else if (Prefs.immersive(this)) 6f else 10f
         return FrameLayout(this).apply {
-            setPadding(px(16f), px(12f), px(16f), px(if (land) 56f else 14f))
+            setPadding(px(16f), px(if (land) 8f else 12f), px(16f), px(bottom))
             addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
     }
