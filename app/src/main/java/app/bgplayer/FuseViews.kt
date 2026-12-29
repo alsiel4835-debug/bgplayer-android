@@ -55,6 +55,9 @@ abstract class FuseView(context: Context) : View(context) {
     /** 横向きのカセットなど、枠いっぱいに描くとき */
     var fill = false
         set(v) { if (field != v) { field = v; invalidate() } }
+    /** 飾りを減らした表示（カセット：上の帯と曲名を出さず、ジャケットと残り時間だけ） */
+    var plain = false
+        set(v) { if (field != v) { field = v; invalidate() } }
 
     /** 回る部品の角度（度） */
     protected var angle = 0f
@@ -370,13 +373,17 @@ class TapeFuseView(context: Context) : FuseView(context) {
             p.color = 0xFFEFE8DA.toInt()
             c.drawRect(label, p)
         }
-        // 上の帯（曲名やタイマーの操作を読みやすくする暗い帯）
-        strip.set(label.left, label.top, label.right, label.top + stripH)
-        p.color = 0x9E0F0E12.toInt()
-        c.drawRect(strip, p)
+        // 上の帯（曲名やタイマーの操作を読みやすくする暗い帯）。飾りを減らした表示では出さない
+        strip.set(label.left, label.top, label.right, label.top + if (plain) 0f else stripH)
+        if (!plain) {
+            p.color = 0x9E0F0E12.toInt()
+            c.drawRect(strip, p)
+        }
         c.restore()
 
-        if (!fill) {
+        if (plain) {
+            // 何も書かない（ジャケットと残り時間だけ）
+        } else if (!fill) {
             text.color = 0xFFFFFFFF.toInt()
             text.textSize = stripH * 0.42f
             val ty = strip.centerY() + text.textSize * 0.36f

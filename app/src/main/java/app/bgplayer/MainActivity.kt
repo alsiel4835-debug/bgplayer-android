@@ -120,6 +120,10 @@ class MainActivity : ControllerActivity() {
     /** タイマーと曲を連動して動かすボタン（タイマー表示オンの再生中画面） */
     private var linkBtn: ImageView? = null
     private var linkShown: Boolean? = null
+    // 横向きのカセット：ふだんは操作を隠しておく
+    private var tapeBare = true
+    private var tapeParts: List<View> = emptyList()
+    private val tapeHide = Runnable { showTapeControls(false) }
     private var tmMM: TextView? = null
     private var tmSS: TextView? = null
     private var tmDigits: View? = null
@@ -359,6 +363,7 @@ class MainActivity : ControllerActivity() {
         comboBar = null
         fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
         linkBtn = null; linkShown = null
+        main.removeCallbacks(tapeHide); tapeParts = emptyList(); tapeBare = true
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
         delArmed = false
@@ -722,7 +727,7 @@ class MainActivity : ControllerActivity() {
         // ── 真ん中：時間と曲をまとめた絵（タップでタイマーと曲を開始・一時停止）
         val pic: FuseView = when (style) {
             "type" -> TypeFuseView(this)
-            "tape" -> TapeFuseView(this).apply { fill = tapeLand }
+            "tape" -> TapeFuseView(this)
             else -> RingFuseView(this)
         }
         pic.contentDescription = "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止"
@@ -799,8 +804,15 @@ class MainActivity : ControllerActivity() {
 
         refreshFuse()
         val content: View = when {
-            tapeLand -> FrameLayout(this).apply {
-                // 横向きのカセット：画面いっぱいがカセット。上の暗い帯にタイマー、下の段に曲の操作を重ねる
+            tapeLand -> object : FrameLayout(this) {
+                // 横向きのカセット：ふだんはカセット全体と、ジャケット・残り時間だけ。
+                // 触ると画面いっぱいのカセットになり、上の暗い帯にタイマー、下の段に曲の操作が出る。
+                // しばらく触らないと、また元に戻る
+                override fun onInterceptTouchEvent(ev: android.view.MotionEvent): Boolean {
+                    if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN && !tapeBare) bumpTape()
+                    return false
+                }
+            }.apply {
                 val t = pic as TapeFuseView
                 addView(pic, FrameLayout.LayoutParams(MATCH, MATCH))
                 addView(bar, FrameLayout.LayoutParams(MATCH, px(t.stripDp), Gravity.TOP).apply {
@@ -809,6 +821,10 @@ class MainActivity : ControllerActivity() {
                 addView(info, FrameLayout.LayoutParams(MATCH, px(t.bottomDp - 6f), Gravity.BOTTOM).apply {
                     setMargins(px(80f), 0, px(22f), px(6f))
                 })
+                tapeParts = listOf(bar, info)
+                pic.contentDescription = "カセット。タップで操作を表示"
+                pic.setOnClickListener { if (tapeBare) showTapeControls(true) else timerToggle() }
+                showTapeControls(false, animate = false)
             }
             land -> LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -843,6 +859,36 @@ class MainActivity : ControllerActivity() {
             addView(View(this@MainActivity).apply { setBackgroundColor(0x59000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
             addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+    }
+
+    /** 横向きのカセット：操作を出す／しまう */
+    private fun showTapeControls(on: Boolean, animate: Boolean = true) {
+        val t = fuseView as? TapeFuseView ?: return
+        main.removeCallbacks(tapeHide)
+        tapeBare = !on
+        t.fill = on
+        t.plain = !on
+        t.contentDescription = if (on) "カセット。タップでタイマーと曲を開始・一時停止" else "カセット。タップで操作を表示"
+        for (v in tapeParts) {
+            v.animate().cancel()
+            if (on) {
+                v.visibility = View.VISIBLE
+                if (animate) {
+                    v.alpha = 0f
+                    v.animate().alpha(1f).setDuration(180).start()
+                } else v.alpha = 1f
+            } else {
+                if (animate) v.animate().alpha(0f).setDuration(220).withEndAction { v.visibility = View.GONE }.start()
+                else { v.alpha = 0f; v.visibility = View.GONE }
+            }
+        }
+        if (on) main.postDelayed(tapeHide, 6000)
+    }
+
+    /** 操作が出ている間に触ったら、しまうまでの時間をのばす */
+    private fun bumpTape() {
+        main.removeCallbacks(tapeHide)
+        main.postDelayed(tapeHide, 6000)
     }
 
     /** タイマーと曲をいっしょに動かすボタンの絵を、タイマーの状態に合わせる */
@@ -2758,6 +2804,7 @@ class MainActivity : ControllerActivity() {
         main.removeCallbacks(reloadTask)
         main.removeCallbacks(disarm)
         main.removeCallbacks(hideBar)
+        main.removeCallbacks(tapeHide)
         super.onDestroy()
     }
 
