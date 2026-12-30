@@ -217,7 +217,12 @@ open class MainActivity : ControllerActivity() {
         land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         buildShell()
         showTab(tab)
-        if (!lockMode) askPermissions()
+        if (!lockMode) {
+            // ホーム画面として開いた画面と、アイコンから開いた画面が二重に残らないようにする
+            current?.get()?.let { if (it !== this && !it.isDestroyed) it.finish() }
+            current = java.lang.ref.WeakReference(this)
+            askPermissions()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -226,6 +231,8 @@ open class MainActivity : ControllerActivity() {
         if (intent.getStringExtra("tab") == "TIMER" && timerOn) {
             tsSettings = false
             showTab(Tab.TIMER)
+        } else if (intent.hasCategory(Intent.CATEGORY_HOME) && !lockMode && tab != Tab.NOW) {
+            showTab(Tab.NOW) // ホームボタンを押したら、再生中の画面に戻る
         }
     }
 
@@ -441,6 +448,7 @@ open class MainActivity : ControllerActivity() {
             showTab(Tab.NOW)
             return
         }
+        if (!lockMode && HomeMode.isDefault(this)) return // ホーム画面のときは、戻る操作で閉じない
         @Suppress("DEPRECATION")
         super.onBackPressed()
     }
@@ -2887,6 +2895,39 @@ open class MainActivity : ControllerActivity() {
             startActivity(Intent(this, LockPlayerActivity::class.java).putExtra(LockPlayerActivity.EXTRA_KEEP, true))
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
 
+        section("電源を入れたらBGプレーヤー")
+        val homeOn = HomeMode.enabled(this)
+        val homeDefault = homeOn && HomeMode.isDefault(this)
+        col.addView(Switch(this).apply {
+            text = "BGプレーヤーを、このスマホのホーム画面にする"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = homeOn
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { _, on ->
+                HomeMode.set(this@MainActivity, on)
+                if (on) chooseHome()
+                showTab(Tab.SETTINGS)
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), 0) })
+        col.addView(tv(13f, ui.mute).apply {
+            text = "電源を入れたときやホームボタンを押したときに、BGプレーヤーが出ます。画面ロックを「なし」にすると、画面をつけた瞬間に出ます。オフにすれば、元のホーム画面に戻ります。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(2f), px(22f), px(6f))
+        })
+        if (homeOn && !homeDefault) {
+            col.addView(pill("ホームアプリに「BGプレーヤー」を選ぶ", true, 48f) { chooseHome() },
+                lin(MATCH, WRAP).apply { setMargins(px(18f), px(2f), px(18f), px(6f)) })
+        }
+        if (homeOn) {
+            col.addView(pill("画面ロックの設定を開く", false, 48f) { openSettings(android.provider.Settings.ACTION_SECURITY_SETTINGS) },
+                lin(MATCH, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
+        }
+        col.addView(pill("ほかのアプリを開く", false, 48f) { otherApps() },
+            lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+
         section("プレイリストのバックアップ")
         col.addView(tv(13.5f, ui.mute).apply {
             text = "プレイリストを小さなテキストファイル（.m3u8、1件数KB）として書き出せます。曲のファイルは入りません。入れ直しや機種変更のときは、読み込むと元に戻ります。"
@@ -2999,6 +3040,45 @@ open class MainActivity : ControllerActivity() {
 
     private fun readPermission() =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** ホームアプリを選ぶ、スマホ側の設定画面を開く */
+    private fun chooseHome() {
+        overlayAsked = true // 戻ってきたら、設定の表示を新しくする
+        toast("「BGプレーヤー」を選んでください")
+        openSettings(android.provider.Settings.ACTION_HOME_SETTINGS)
+    }
+
+    private fun openSettings(action: String) {
+        try {
+            startActivity(Intent(action))
+        } catch (e: Exception) {
+            try {
+                startActivity(Intent(android.provider.Settings.ACTION_SETTINGS))
+            } catch (e: Exception) {
+                toast("設定を開けませんでした")
+            }
+        }
+    }
+
+    /** ホーム画面をBGプレーヤーにしていても、ほかのアプリを開けるようにする一覧 */
+    private fun otherApps() {
+        Thread {
+            val apps = HomeMode.apps(this)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                dialog().setTitle("ほかのアプリ")
+                    .setItems(apps.map { it.first }.toTypedArray()) { _, i ->
+                        try {
+                            startActivity(apps[i].second)
+                        } catch (e: Exception) {
+                            toast("開けませんでした")
+                        }
+                    }
+                    .setNegativeButton("閉じる", null)
+                    .show()
+            }
+        }.start()
+    }
 
     /** ロック画面に自動で出すための許可（ほかのアプリの上に重ねて表示）の設定画面を開く */
     private fun askOverlay() {
@@ -3315,6 +3395,8 @@ open class MainActivity : ControllerActivity() {
     }
 
     companion object {
+        /** いま使っている本体の画面（ロック画面版は含めない） */
+        private var current: java.lang.ref.WeakReference<MainActivity>? = null
         private const val NORMAL = 0
         private const val PICK = 1
         private const val DETAIL = 2

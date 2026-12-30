@@ -29,7 +29,8 @@ class PlaybackService : MediaSessionService() {
             if (!Prefs.lockAuto(this@PlaybackService)) return
             val p = session?.player ?: return
             Pomodoro.load(this@PlaybackService)
-            if (!p.isPlaying && !Pomodoro.running) return
+            // ホーム画面にしているときは、止まっていても出す
+            if (!p.isPlaying && !Pomodoro.running && !HomeMode.isDefault(this@PlaybackService)) return
             try {
                 startActivity(
                     Intent(this@PlaybackService, LockPlayerActivity::class.java)
