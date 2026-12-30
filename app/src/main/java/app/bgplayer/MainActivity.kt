@@ -11,6 +11,9 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -137,6 +140,8 @@ class MainActivity : ControllerActivity() {
     private var lastTintKey = Int.MIN_VALUE + 1
     // 時計・電池などが出たままになったときに隠し直すため
     private var barsSince = 0L
+    // 画面の端（切り欠きの横）まで使っているか
+    private var edgeOn = false
     // 画面を消さない・明るさ
     private var keepShown: Boolean? = null
     private var screenTicks = 0
@@ -378,6 +383,7 @@ class MainActivity : ControllerActivity() {
             Tab.SETTINGS -> buildSettings()
         }
         body.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
+        applyEdge()
         styleHandle()
         updateTabBar()
         shownPlaying = null
@@ -687,11 +693,48 @@ class MainActivity : ControllerActivity() {
         applySplitBody(fixed ?: lastTint?.glow ?: 0xFF3A3840.toInt())
         refreshFuse()
         // 横向きでは左下の「^」を半透明にして板の上に重ねるので、下の余白はとらない（全画面のときはできるだけ下まで）
-        val bottom = if (!land) 14f else if (Prefs.immersive(this)) 6f else 10f
+        if (edgeSplit()) {
+            // 全画面の横向き：板を画面の端いっぱいまで広げる（角の丸みはそのまま）。
+            // カメラの穴や切り欠きには板の色だけがかかり、ジャケットとボタンは避けて置く
+            ViewCompat.setOnApplyWindowInsetsListener(card) { v, ins ->
+                val cut = ins.getInsets(WindowInsetsCompat.Type.displayCutout())
+                val base = px(18f)
+                v.setPadding(
+                    maxOf(base, if (cut.left > 0) cut.left + px(6f) else 0), base,
+                    maxOf(base, if (cut.right > 0) cut.right + px(6f) else 0), base
+                )
+                ins
+            }
+            return FrameLayout(this).apply { addView(card, FrameLayout.LayoutParams(MATCH, MATCH)) }
+        }
         return FrameLayout(this).apply {
-            setPadding(px(16f), px(if (land) 8f else 12f), px(16f), px(bottom))
+            setPadding(px(16f), px(if (land) 8f else 12f), px(16f), px(if (land) 10f else 14f))
             addView(card, FrameLayout.LayoutParams(MATCH, MATCH))
         }
+    }
+
+    /** 分割の板を画面の端まで広げるか（横向きで全画面表示のとき） */
+    private fun edgeSplit() = land && timerOn && Prefs.comboStyle(this) == "split" && Prefs.immersive(this)
+
+    /**
+     * 分割の横向きのときだけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
+     * ほかの画面では元に戻して、文字やボタンが切り欠きにかからないようにする。
+     */
+    private fun applyEdge() {
+        val on = tab == Tab.NOW && edgeSplit()
+        if (on != edgeOn) {
+            edgeOn = on
+            WindowCompat.setDecorFitsSystemWindows(window, !on)
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                val lp = window.attributes
+                lp.layoutInDisplayCutoutMode =
+                    if (on) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+                window.attributes = lp
+            }
+            applyImmersive(this)
+        }
+        if (on) splitCard?.let { ViewCompat.requestApplyInsets(it) }
     }
 
     /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
