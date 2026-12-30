@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <!-- 画面を消したときに、ロック画面の上に分割の再生中画面を出しておくため（使うときだけ許可してもらう） -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- 「更新を確認」で新しい版を調べてダウンロードし、インストール画面を開くため -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
@@ -38,7 +40,8 @@
         <activity
             android:name=".LockPlayerActivity"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleInstance"
+            android:taskAffinity="app.bgplayer.lock"
             android:excludeFromRecents="true" />
 
         <!-- バックグラウンド再生を受け持つサービス -->
