@@ -1,7 +1,11 @@
 package app.bgplayer
 
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
@@ -18,6 +22,25 @@ import androidx.media3.session.MediaSessionService
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+
+    // 画面が消えたら、次につけたときに見えるよう、ロック画面の上に分割の画面を出しておく（設定がオンのとき）
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!Prefs.lockAuto(this@PlaybackService)) return
+            val p = session?.player ?: return
+            Pomodoro.load(this@PlaybackService)
+            if (!p.isPlaying && !Pomodoro.running) return
+            try {
+                startActivity(
+                    Intent(this@PlaybackService, LockPlayerActivity::class.java)
+                        .putExtra(LockPlayerActivity.EXTRA_KEEP, true)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                )
+            } catch (e: Exception) {
+                // 出せなかったときは、いつものロック画面のまま
+            }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -69,6 +92,9 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, player)
             .setSessionActivity(open)
             .build()
+        ContextCompat.registerReceiver(
+            this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -81,6 +107,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        unregisterReceiver(screenOff)
         session?.run {
             player.release()
             release()

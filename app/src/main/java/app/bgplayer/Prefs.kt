@@ -9,6 +9,10 @@ object Prefs {
     fun wallpaper(c: Context): Boolean = sp(c).getBoolean("wallpaper", false)
     fun setWallpaper(c: Context, on: Boolean) = sp(c).edit().putBoolean("wallpaper", on).apply()
 
+    /** 画面を消すたびに、ロック画面の上に分割の再生中画面を出しておく */
+    fun lockAuto(c: Context): Boolean = sp(c).getBoolean("lockAuto", false)
+    fun setLockAuto(c: Context, on: Boolean) = sp(c).edit().putBoolean("lockAuto", on).apply()
+
     /** 全画面表示（時計・電池・ホームボタンを隠す）。最初からオン */
     fun immersive(c: Context): Boolean = sp(c).getBoolean("immersive", true)
     fun setImmersive(c: Context, on: Boolean) = sp(c).edit().putBoolean("immersive", on).apply()

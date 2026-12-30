@@ -44,7 +44,15 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.Player
 
-class MainActivity : ControllerActivity() {
+open class MainActivity : ControllerActivity() {
+    /** ロック画面の上に出す版（LockPlayerActivity）かどうか。分割の再生中画面だけを出し、ほかの画面には移れない */
+    protected open val lockMode: Boolean get() = false
+    /** ロック画面版の「^」：ロックを解除して閉じる */
+    protected open fun leaveLock() {}
+    /** ロック画面版で「タイマーを表示する」がオフのとき：タイマーを出さず、ボタンは曲だけを動かす */
+    private val musicOnly get() = lockMode && !Prefs.timerOn(this)
+    private fun nowStyle() = if (lockMode) "split" else Prefs.comboStyle(this)
+
     private enum class Tab(val label: String, val icon: Icon) {
         NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
     }
@@ -142,6 +150,7 @@ class MainActivity : ControllerActivity() {
     private var barsSince = 0L
     // 画面の端（切り欠きの横）まで使っているか
     private var edgeOn = false
+    private var overlayAsked = false
     // 画面を消さない・明るさ
     private var keepShown: Boolean? = null
     private var screenTicks = 0
@@ -194,7 +203,7 @@ class MainActivity : ControllerActivity() {
         mix = look == Looks.MIX
         over = look == Looks.OVER
         ui = if (look == Looks.JACKET || mix || over) Looks.jacket else Looks.record
-        timerOn = Prefs.timerOn(this)
+        timerOn = Prefs.timerOn(this) || lockMode
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             songsMode = s.getInt("songsMode", 0)
@@ -203,12 +212,12 @@ class MainActivity : ControllerActivity() {
             query = s.getString("q", "") ?: ""
         }
         if (intent?.getStringExtra("tab") == "TIMER") tab = Tab.TIMER
-        if (tab == Tab.TIMER && !timerOn) tab = Tab.NOW
+        if ((tab == Tab.TIMER && !timerOn) || lockMode) tab = Tab.NOW
         lists = PlaylistStore.load(this)
         land = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         buildShell()
         showTab(tab)
-        askPermissions()
+        if (!lockMode) askPermissions()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -270,16 +279,24 @@ class MainActivity : ControllerActivity() {
                 setImageDrawable(IconDrawable(Icon.UP, ui.ink))
                 setPadding(px(16f), px(12f), px(16f), px(12f))
                 background = pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
-                contentDescription = "メニュー（再生中・曲・プレイリスト・設定）を表示"
+                contentDescription = if (lockMode) "ロックを解除して閉じる" else "メニュー（再生中・曲・プレイリスト・設定）を表示"
                 elevation = pxf(6f)
-                setOnClickListener { setBarShown(tabBar.visibility != View.VISIBLE) }
+                setOnClickListener { if (lockMode) leaveLock() else setBarShown(tabBar.visibility != View.VISIBLE) }
             }
             handle = h
             root.addView(h, FrameLayout.LayoutParams(px(56f), px(44f), Gravity.BOTTOM or Gravity.START).apply {
                 setMargins(px(10f), 0, 0, px(8f))
             })
         } else {
-            col.addView(tabBar, lin(MATCH, px(62f)))
+            if (lockMode) {
+                // ロック画面版（縦）：タブの代わりに「ロックを解除」だけを置く
+                col.addView(tv(13f, ui.mute, bold = true).apply {
+                    text = "^  ロックを解除"
+                    gravity = Gravity.CENTER
+                    background = pressable(null, pxf(14f))
+                    setOnClickListener { leaveLock() }
+                }, lin(MATCH, px(48f)))
+            } else col.addView(tabBar, lin(MATCH, px(62f)))
             root.addView(col, FrameLayout.LayoutParams(MATCH, MATCH))
         }
         setContentView(root)
@@ -321,7 +338,7 @@ class MainActivity : ControllerActivity() {
     /** 横向きの「^」ボタンの見た目：分割の再生中画面では、板の上に重ねる半透明（すりガラス風） */
     private fun styleHandle() {
         val h = handle ?: return
-        val glass = tab == Tab.NOW && timerOn && land && Prefs.comboStyle(this) == "split"
+        val glass = tab == Tab.NOW && timerOn && land && nowStyle() == "split"
         h.background = if (glass) pressable(roundRect(0x38FFFFFF, pxf(14f), px(1f), 0x66FFFFFF), pxf(14f))
         else pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
         h.elevation = if (glass) pxf(16f) else pxf(6f)
@@ -591,7 +608,7 @@ class MainActivity : ControllerActivity() {
     private fun buildCombo(): View {
         Pomodoro.load(this)
         if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
-        val style = Prefs.comboStyle(this)
+        val style = nowStyle()
         return if (style == "split") buildSplit() else buildFuse(style)
     }
 
@@ -632,7 +649,7 @@ class MainActivity : ControllerActivity() {
             outlineProvider = roundOutline(pxf(16f))
             clipToOutline = true
             contentDescription = "ジャケット。タップでタイマーと曲を開始・一時停止"
-            setOnClickListener { timerToggle() }
+            setOnClickListener { linkToggle() }
         }
         jacketArt = art
         val square = SquareBox(this).apply { addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)) }
@@ -645,7 +662,7 @@ class MainActivity : ControllerActivity() {
             setOnClickListener { onClick() }
         }
         val prevB = pillBtn("前の曲") { skipPrev() }
-        val playB = pillBtn("タイマーと曲を開始") { timerToggle() }
+        val playB = pillBtn("タイマーと曲を開始") { linkToggle() }
         val nextB = pillBtn("次の曲") { skipNext() }
         row.addView(prevB, lin(0, px(54f), 1f))
         row.addView(playB, lin(0, px(54f), 1.6f).apply { marginStart = px(10f); marginEnd = px(10f) })
@@ -658,12 +675,16 @@ class MainActivity : ControllerActivity() {
             minHeight = px(48f)
             gravity = Gravity.CENTER_VERTICAL
             background = pressable(null, pxf(10f))
-            setOnClickListener { showTab(Tab.TIMER) }
+            if (!lockMode) setOnClickListener { showTab(Tab.TIMER) }
         }
         val splitSeek = seekRow(Color.WHITE, 0x40FFFFFF, Color.WHITE)
         val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
         splitTicks = (0 until 20).map {
             View(this).also { v -> ticks.addView(v, lin(0, px(8f), 1f).apply { if (it > 0) marginStart = px(3f) }) }
+        }
+        if (musicOnly) {
+            fuseTimerTxt?.visibility = View.GONE
+            ticks.visibility = View.GONE
         }
         if (land) {
             card.addView(square, lin(0, MATCH, 1f))
@@ -714,7 +735,7 @@ class MainActivity : ControllerActivity() {
     }
 
     /** 分割の板を画面の端まで広げるか（横向きで全画面表示のとき） */
-    private fun edgeSplit() = land && timerOn && Prefs.comboStyle(this) == "split" && Prefs.immersive(this)
+    private fun edgeSplit() = land && timerOn && nowStyle() == "split" && Prefs.immersive(this)
 
     /**
      * 分割の横向きのときだけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
@@ -1061,7 +1082,7 @@ class MainActivity : ControllerActivity() {
 
     /** タイマーと曲をいっしょに動かすボタン（とカセットのキー）を、タイマーの状態に合わせる */
     private fun refreshLink() {
-        val run = Pomodoro.running
+        val run = if (musicOnly) controller?.isPlaying == true else Pomodoro.running
         linkBtn?.let { b ->
             if (linkShown != run) {
                 linkShown = run
@@ -2354,6 +2375,9 @@ class MainActivity : ControllerActivity() {
         nowTimerBtn?.contentDescription = if (Pomodoro.running) "タイマーを一時停止" else "タイマーを再開"
     }
 
+    /** 分割の再生ボタンとジャケット：タイマーと曲をいっしょに動かす（タイマーを使わない設定のロック画面では曲だけ） */
+    private fun linkToggle() = if (musicOnly) togglePlay() else timerToggle()
+
     private fun timerToggle() {
         Pomodoro.load(this)
         if (Pomodoro.running) {
@@ -2830,8 +2854,37 @@ class MainActivity : ControllerActivity() {
             }
         }
         col.addView(sw, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), px(6f)) })
-        col.addView(pill("ロック画面用の操作画面を開く", false, 48f) {
-            startActivity(Intent(this, LockPlayerActivity::class.java))
+        val overlayOk = android.provider.Settings.canDrawOverlays(this)
+        col.addView(Switch(this).apply {
+            text = "ロック画面を、分割の再生中画面にする"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.lockAuto(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setLockAuto(this@MainActivity, on)
+                if (on && !overlayOk) askOverlay()
+                showTab(Tab.SETTINGS)
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
+        col.addView(tv(13f, ui.mute).apply {
+            text = "曲かタイマーが動いているときに画面を消すと、次に画面をつけたとき、ロック画面の代わりに分割の画面が出ます。ロックを解除しなくても操作できます。「^」か戻る操作で、いつものロック画面・解除に進みます。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(2f), px(22f), px(6f))
+        })
+        if (Prefs.lockAuto(this) && !overlayOk) {
+            col.addView(pill("「他のアプリの上に重ねて表示」を許可する", true, 48f) { askOverlay() },
+                lin(MATCH, WRAP).apply { setMargins(px(18f), px(2f), px(18f), px(6f)) })
+            col.addView(tv(13f, ui.mute).apply {
+                text = "この許可がないと、ほかのアプリを使っているときに画面を消した場合は出せません。開いた一覧で「BGプレーヤー」を選んでオンにしてください。"
+                setLineSpacing(0f, 1.4f)
+                setPadding(px(22f), 0, px(22f), px(6f))
+            })
+        }
+        col.addView(pill("ロック画面の見た目を試す", false, 48f) {
+            startActivity(Intent(this, LockPlayerActivity::class.java).putExtra(LockPlayerActivity.EXTRA_KEEP, true))
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
 
         section("プレイリストのバックアップ")
@@ -2946,6 +2999,16 @@ class MainActivity : ControllerActivity() {
 
     private fun readPermission() =
         if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+
+    /** ロック画面に自動で出すための許可（ほかのアプリの上に重ねて表示）の設定画面を開く */
+    private fun askOverlay() {
+        overlayAsked = true
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            toast("設定 → アプリ → 特別なアプリアクセス →「他のアプリの上に重ねて表示」で許可してください")
+        }
+    }
 
     private fun askPermissions() {
         val need = mutableListOf(readPermission())
@@ -3204,6 +3267,11 @@ class MainActivity : ControllerActivity() {
         applyImmersive(this)
         screenTicks = 0
         applyScreen()
+        // 許可の画面から戻ってきたら、設定の表示を新しくする
+        if (overlayAsked) {
+            overlayAsked = false
+            if (tab == Tab.SETTINGS) showTab(Tab.SETTINGS)
+        }
     }
 
     /**
@@ -3218,9 +3286,9 @@ class MainActivity : ControllerActivity() {
         }
         screenTicks++
         val on = when (mode) {
-            "always" -> true
+            "always" -> !lockMode // ロック画面の上では、いつもどおり消える（充電中だけの設定は、ロック画面でも効く）
             "charging" -> charging
-            "timer" -> Pomodoro.running
+            "timer" -> !lockMode && Pomodoro.running
             else -> false
         }
         if (on != keepShown) {
