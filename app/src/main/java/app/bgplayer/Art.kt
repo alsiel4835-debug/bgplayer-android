@@ -84,6 +84,25 @@ object Art {
         }
     }
 
+    /** 曲に入っている画像を、元の縦横比のまま読み込む（終わったら cb を呼ぶ。画像がなければ null） */
+    fun embedded(context: Context, song: Song, px: Int, cb: (Bitmap?) -> Unit) {
+        val app = context.applicationContext
+        pool.execute {
+            val b = try {
+                val r = MediaMetadataRetriever()
+                try {
+                    r.setDataSource(app, song.uri)
+                    r.embeddedPicture?.let { decodeScaled(it, px) }
+                } finally {
+                    r.release()
+                }
+            } catch (e: Exception) {
+                null
+            }
+            main.post { cb(b) }
+        }
+    }
+
     fun forget() {
         cache.evictAll()
         synchronized(missing) { missing.clear() }

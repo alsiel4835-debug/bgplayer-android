@@ -579,77 +579,121 @@ open class MainActivity : ControllerActivity() {
     // ───────────────────────── 再生中タブ
 
     /**
-     * 再生中の絵の操作：左へ動かすと次の曲、右へ動かすと前の曲。長押しで、いまの曲をプレイリストに入れる。
+     * 再生中の絵の操作：左へ動かすと次の曲、右へ動かすと前の曲（動きは TrackSwipe）。長押しで、いまの曲をプレイリストに入れる。
      * タップ（開始・一時停止など）は、もとの動きのまま。
      */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun swipeTracks(v: View) {
-        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
-        var x0 = 0f
-        var y0 = 0f
-        var drag = false
-        var dead = false // 縦に動かし始めたときは、指を離すまで曲送りにしない
         v.isClickable = true
         if (!lockMode) v.setOnLongClickListener { addCurrentToList(); true }
-        fun back() = v.animate().translationX(0f).alpha(1f).setStartDelay(0).setDuration(160).start()
-        v.setOnTouchListener { _, e ->
-            when (e.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    x0 = e.rawX
-                    y0 = e.rawY
-                    drag = false
-                    dead = false
-                    false
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - x0
-                    val dy = e.rawY - y0
-                    if (!drag && !dead) {
-                        if (kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
-                            drag = true
-                            v.parent?.requestDisallowInterceptTouchEvent(true)
-                            // 押しかけのタップと長押しを取り消す
-                            val cancel = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
-                            v.onTouchEvent(cancel)
-                            cancel.recycle()
-                            v.animate().cancel()
-                        } else if (kotlin.math.abs(dy) > slop) dead = true
-                    }
-                    if (drag) {
-                        v.translationX = dx
-                        v.alpha = 1f - 0.5f * (kotlin.math.abs(dx) / v.width.coerceAtLeast(1)).coerceAtMost(1f)
-                    }
-                    drag
-                }
-                android.view.MotionEvent.ACTION_UP -> {
-                    if (drag) {
-                        drag = false
-                        val dx = e.rawX - x0
-                        val far = minOf(v.width * 0.22f, pxf(80f))
-                        val quick = e.eventTime - e.downTime < 250 && kotlin.math.abs(dx) > pxf(24f)
-                        if ((controller?.mediaItemCount ?: 0) == 0 || (kotlin.math.abs(dx) < far && !quick)) back()
-                        else {
-                            val dir = if (dx < 0) -1f else 1f
-                            v.animate().translationX(dir * v.width * 0.7f).alpha(0f).setStartDelay(0).setDuration(130).withEndAction {
-                                if (dir < 0) skipNext() else skipPrevSong()
-                                // 反対側から入ってくる（新しい絵を読み込む間だけ少し待つ）
-                                v.translationX = -dir * v.width * 0.35f
-                                v.animate().translationX(0f).alpha(1f).setStartDelay(120).setDuration(180).start()
-                            }.start()
-                        }
-                        true
-                    } else false
-                }
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    if (drag) {
-                        drag = false
-                        back()
-                    }
-                    false
-                }
-                else -> drag
+        v.setOnTouchListener(TrackSwipe(v, { dir -> nearPage(v, dir) }, { (controller?.mediaItemCount ?: 0) > 0 }) { dir ->
+            // 横に並べていた絵を、そのまま本物の絵にしてから曲を送る（差し替えが見えないように）
+            val s = nearSong(dir)
+            val near = s?.let { nearArt[it.id] }
+            if (s != null && near != null && shownPic == null) {
+                art = near.bmp
+                artSeed = s.title
+                applyArtToViews()
+            }
+            if (dir > 0) skipNext() else skipPrevSong()
+        })
+    }
+
+    /** となりの曲のジャケット（bmp が null なら、画像のない曲） */
+    private class Near(val bmp: Bitmap?)
+
+    private val nearArt = object : LinkedHashMap<Long, Near>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Near>?) = size > 4
+    }
+    private val nearLoading = HashSet<Long>()
+
+    /** dir が 1 なら次の曲、-1 なら前の曲（並びの端では反対の端へ。skipNext・skipPrevSong と同じ） */
+    private fun nearSong(dir: Int): Song? {
+        val c = controller ?: return null
+        if (c.mediaItemCount == 0) return null
+        var i = if (dir > 0) c.nextMediaItemIndex else c.previousMediaItemIndex
+        if (i < 0) i = c.currentTimeline.let {
+            if (dir > 0) it.getFirstWindowIndex(c.shuffleModeEnabled) else it.getLastWindowIndex(c.shuffleModeEnabled)
+        }
+        if (i !in 0 until c.mediaItemCount) return null
+        return c.getMediaItemAt(i).mediaId.toLongOrNull()?.let { byId[it] }
+    }
+
+    /** 前後の曲のジャケットを先に読み込んでおく（動かし始めたときに、すぐ横に並べられるように） */
+    private fun preloadNear() {
+        if (tab != Tab.NOW || currentPic() != null) return
+        currentMediaId()?.toLongOrNull()?.let { nearArt[it] } // いまの曲の分は残しておく
+        for (dir in listOf(1, -1)) {
+            val s = nearSong(dir) ?: continue
+            if (nearArt[s.id] != null || !nearLoading.add(s.id)) continue
+            Art.embedded(this, s, 600) { b ->
+                nearLoading.remove(s.id)
+                if (!isDestroyed) nearArt[s.id] = Near(b)
             }
         }
+    }
+
+    /** となりの曲の絵。v（いまの絵）と同じ形で、同じ場所に重ねて置いたもの。まだ読み込めていなければ null */
+    private fun nearPage(v: View, dir: Int): View? {
+        val s = nearSong(dir) ?: return null
+        if (v.width == 0 || v.height == 0) return null
+        val fixed = shownPic != null // 風景を出しているときは、となりも同じ絵
+        val bmp = if (fixed) art else (nearArt[s.id] ?: return null).bmp
+        val scene by lazy { Art.scene(sceneIndex(s.title), 600) }
+        val page = ImageView(this)
+        var l = v.left
+        var t = v.top
+        var w = v.width
+        var h = v.height
+        if (v is ImageView) {
+            val b = bmp ?: scene
+            page.setImageBitmap(b)
+            page.scaleType = ImageView.ScaleType.CENTER_CROP
+            page.outlineProvider = v.outlineProvider
+            page.clipToOutline = v.clipToOutline
+            page.elevation = v.elevation
+            val box = wholeBox
+            if (box != null && box === v.parent) {
+                // 切らずに出す画面：となりの曲の縦横比で、同じ枠の真ん中に
+                val r = b.width.toFloat() / b.height
+                w = minOf(box.width.toFloat(), box.height * r).toInt().coerceAtLeast(1)
+                h = minOf(box.height.toFloat(), box.width / r).toInt().coerceAtLeast(1)
+                l = (box.width - w) / 2
+                t = (box.height - h) / 2
+            }
+        } else {
+            // レコードやカセットなど：絵だけ差し替えて一度描き、写しを取る
+            val shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(shot)
+            when (v) {
+                is TurntableView -> {
+                    val a0 = v.art
+                    val f0 = v.fallback
+                    v.art = bmp
+                    if (f0 != null) v.fallback = scene
+                    v.draw(canvas)
+                    v.art = a0
+                    v.fallback = f0
+                }
+                is FuseView -> {
+                    val a0 = v.art
+                    val f0 = v.fallback
+                    val t0 = v.title
+                    v.art = bmp
+                    v.fallback = if (bmp == null) scene else null
+                    v.title = s.title
+                    v.draw(canvas)
+                    v.art = a0
+                    v.fallback = f0
+                    v.title = t0
+                }
+                else -> v.draw(canvas)
+            }
+            page.setImageBitmap(shot)
+        }
+        page.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY))
+        page.layout(l, t, l + w, t + h)
+        return page
     }
 
     /** いま流れている曲を、プレイリストに入れる */
@@ -1578,7 +1622,10 @@ open class MainActivity : ControllerActivity() {
             return
         }
         val data = m?.artworkData
-        val key = data?.contentHashCode() ?: (seed.hashCode() xor 0x5bd1e995)
+        // 曲が変わった直後は、まだ画像が届いていない。先に読み込んであればそれを出す（一瞬ちがう絵が出ないように）
+        val nearId = if (data == null) currentMediaId()?.toLongOrNull() else null
+        val near = nearId?.let { nearArt[it]?.bmp }
+        val key = data?.contentHashCode() ?: if (near != null) "near:$nearId".hashCode() else (seed.hashCode() xor 0x5bd1e995)
         if (key == artKey) {
             applyArtToViews()
             return
@@ -1586,7 +1633,7 @@ open class MainActivity : ControllerActivity() {
         artKey = key
         artSeed = seed
         if (data == null) {
-            setArt(null, Art.tintOf(null, seed))
+            setArt(near, Art.tintOf(near, seed))
             return
         }
         val jacket = ui.jacket
@@ -2122,7 +2169,7 @@ open class MainActivity : ControllerActivity() {
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val head = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(20f), px(20f), px(20f), px(10f)) }
         head.addView(tv(24f, ui.ink, black = true).apply { text = "曲を追加" })
-        head.addView(tv(13f, ui.mute).apply { text = "「${p.name}」に入れる曲を選んでください" }, lin(WRAP, WRAP).apply { topMargin = px(4f) })
+        head.addView(tv(13f, ui.mute).apply { text = "「${p.name}」に入れる曲を選んでください。左の □ を上下になぞると、まとめて選べます" }, lin(WRAP, WRAP).apply { topMargin = px(4f) })
         col.addView(head)
         if (songs.isEmpty()) {
             col.addView(tv(14f, ui.mute).apply { text = libraryMessage; setPadding(px(22f), px(12f), px(22f), 0) }, lin(MATCH, 0, 1f))
@@ -2155,7 +2202,8 @@ open class MainActivity : ControllerActivity() {
                         notifyDataSetChanged()
                         updatePickButton()
                     }
-                    row.root.setOnLongClickListener(null)
+                    // 長押ししてそのまま動かしても、なぞって選べる
+                    row.root.setOnLongClickListener { (parent as? DragSelectList)?.begin(position); true }
                     return row.root
                 }
             }
@@ -2188,11 +2236,33 @@ open class MainActivity : ControllerActivity() {
                 updatePickButton()
             }, lin(WRAP, WRAP).apply { marginStart = px(8f) })
             col.addView(tools, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(8f)) })
-            col.addView(ListView(this).apply {
+            col.addView(DragSelectList(this, px(62f)).apply {
                 divider = null
                 setSelector(android.R.color.transparent)
                 setPadding(px(8f), 0, px(8f), 0)
                 this.adapter = adapter
+                // なぞる：始めの行が未選択なら「選ぶ」、選択済みなら「外す」。指を戻すと、通り過ぎた分は元に戻る
+                val before = LinkedHashSet<Long>()
+                var turnOn = true
+                onBegin = { i ->
+                    before.clear()
+                    before.addAll(picks)
+                    turnOn = shown.getOrNull(i)?.id !in picks
+                }
+                onRange = { from, to ->
+                    picks.clear()
+                    picks.addAll(before)
+                    for (i in minOf(from, to)..maxOf(from, to)) {
+                        val id = shown.getOrNull(i)?.id ?: continue
+                        if (!turnOn) picks.remove(id) else if (id !in inList) picks.add(id)
+                    }
+                    // 見えている行だけ描き直す
+                    for (k in 0 until childCount) {
+                        val i = firstVisiblePosition + k
+                        if (i < adapter.count) adapter.getView(i, getChildAt(k), this)
+                    }
+                    updatePickButton()
+                }
             }, lin(MATCH, 0, 1f))
         }
         val bar = LinearLayout(this).apply {
@@ -3738,6 +3808,7 @@ open class MainActivity : ControllerActivity() {
         refreshNow(c)
         refreshMini(c)
         updateArt(c)
+        preloadNear()
         val id = c?.currentMediaItem?.mediaId
         if (id != lastMediaId) {
             lastMediaId = id
