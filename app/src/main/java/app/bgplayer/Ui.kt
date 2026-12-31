@@ -37,6 +37,7 @@ object Looks {
     const val JACKET = "jacket"
     const val MIX = "mix"
     const val OVER = "over"
+    const val SCORE = "score"
 
     /** 1 レコード：黒い盤とオレンジのラベル */
     val record = Colors(
@@ -49,6 +50,20 @@ object Looks {
         line = 0xFF2F2B34.toInt(),
         track = 0xFF3A3640.toInt(),
         tabOff = 0xFF8A848F.toInt(),
+        jacket = false
+    )
+
+    /** 6 楽譜：黒い紙と細い線（ScoreView） */
+    val score = Colors(
+        bg = 0xFF232121.toInt(),
+        surface = 0xFF312E2D.toInt(),
+        ink = 0xFFF3F0E8.toInt(),
+        mute = 0xFFB3ADA5.toInt(),
+        accent = 0xFFE9B85A.toInt(),
+        onAccent = 0xFF232121.toInt(),
+        line = 0xFF3D3937.toInt(),
+        track = 0xFF4A4542.toInt(),
+        tabOff = 0xFF9A948C.toInt(),
         jacket = false
     )
 

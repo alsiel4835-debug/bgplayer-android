@@ -1,0 +1,103 @@
+package app.bgplayer
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** 「楽譜」の絵のつまみ。形・動き・色の3つに分け、それぞれ最初の値が標準 */
+object ScoreOpts {
+    /** names があれば選択肢（値は番号）、なければ min〜max の数 */
+    class Knob(
+        val key: String, val label: String, val std: Int,
+        val names: List<String> = emptyList(), val notes: List<String> = emptyList(),
+        val min: Int = 0, val max: Int = 0, val step: Int = 1, val unit: String = ""
+    ) {
+        fun get(c: Context): Int {
+            val v = sp(c).getInt(key, std)
+            return if (names.isEmpty()) v.coerceIn(min, max) else if (v in names.indices) v else std
+        }
+
+        fun set(c: Context, v: Int) = sp(c).edit().putInt(key, v).apply()
+        fun text(v: Int) = if (names.isEmpty()) "$v$unit" else names[v]
+    }
+
+    fun sp(c: Context): SharedPreferences = c.getSharedPreferences("score", Context.MODE_PRIVATE)
+
+    val GROUPS = Knob("groups", "グループの数", 3, min = 1, max = 5, unit = "つ")
+    val LINES = Knob("lines", "線の数（1グループ）", 26, min = 4, max = 36, unit = "本")
+    val SHAPE = Knob("shape", "線の形", 1, listOf("曲にまかせる", "丸い点", "二重の棒", "斜線の棒"))
+    val LINK = Knob(
+        "link", "つなぎ方", 0,
+        listOf("曲にまかせる", "となりへ", "となりへ波で", "つながない", "面で囲む", "星形に", "鳴った線どうし", "グループをまたぐ"),
+        listOf(
+            "静かな曲は波、激しい曲はまっすぐ。", "外まわりの形が見える。", "外まわりがやわらかく見える。", "1本1本の動きだけを見る。",
+            "グループごとの広がりが、面の大きさで見える。", "いくつか先の線とつなぐ。網目のような模様になる。",
+            "いま鳴っている線だけを結ぶ。和音や重なりが図形になる。", "内側と外側の線を結ぶ。低い音と高い音の関係が見える。"
+        )
+    )
+    val REACH = Knob("reach", "伸び方", 100, min = 20, max = 200, step = 10, unit = "%")
+    val MOVE = Knob(
+        "move", "1本の動き方", 2, listOf("きびきび", "ばね", "ゆったり", "はじく"),
+        listOf("さっと伸びて、少し行きすぎて戻る。", "大きく行きすぎて、何度かはずむ。", "ゆっくり伸びて、ゆっくり戻る。", "一瞬で伸びて、すっと戻る。")
+    )
+    val SPREAD = Knob(
+        "spread", "まわりへの伝わり方", 0, listOf("伝わらない", "となりも引っぱる", "波紋", "いっせいに"),
+        listOf("鳴った線だけが動く。", "鳴った線につられて、両どなりも少し伸びる。", "鳴った所から、輪にそって左右へ広がっていく。", "グループの全部の線が、そろって動く。")
+    )
+    val TURN = Knob(
+        "turn", "回し方", 1, listOf("回さない", "ゆっくり回る", "グループごとに逆", "音の大きさで進む", "ジャケットも"),
+        listOf("線の場所は動かない。", "輪全体が右回りに回る。ジャケットはまっすぐのまま。", "となりの輪どうしが反対に回る。", "大きい音で進み、静かな所ではほとんど止まる。", "レコードのように、ジャケットごと回る。")
+    )
+    val LAP = Knob("lap", "1周の時間", 60, min = 15, max = 180, step = 5, unit = "秒")
+    val ROLE = Knob(
+        "role", "色で何を伝えるか", 3, listOf("グループ", "音の高さ", "音の強さ", "鳴ってからの時間", "部品", "主役", "曲の進み"),
+        listOf(
+            "低い音・高い音の輪を見分ける。", "低い音から高い音へ、少しずつ色が変わる。", "小さい音と大きい音で色が変わる。",
+            "鳴った瞬間・響いている間・静かなときで色が変わる。", "線・つなぎ・点・輪を塗り分ける。", "いちばん強く鳴っている線だけに色がつく。",
+            "時計の12時から右回りに、曲が進んだ所まで色が変わる。"
+        )
+    )
+    val PICK = Knob(
+        "pick", "ジャケットからの選び方", 0, listOf("占める割合が大きい順", "目立つ色"),
+        listOf("面積の大きい色から使う。暗い色は、黒い紙で見えるように明るくする。", "面積は小さくても、鮮やかで目立つ色を使う。")
+    )
+    val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
+
+    val PARTS = listOf(
+        "形" to listOf(GROUPS, LINES, SHAPE, LINK),
+        "動き" to listOf(REACH, MOVE, SPREAD, TURN, LAP),
+        "色" to listOf(ROLE, PICK, COLORS)
+    )
+    val ALL = PARTS.flatMap { it.second }
+
+    /** いまの組み合わせでは効かないつまみは出さない */
+    fun shown(c: Context, k: Knob) = when (k) {
+        LAP -> TURN.get(c) != 0
+        COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
+        else -> true
+    }
+
+    /** できあいの組み合わせ（書いていないつまみは標準） */
+    val PRESETS: List<Pair<String, Map<Knob, Int>>> = listOf(
+        "標準" to emptyMap(),
+        "和音が図形に" to mapOf(LINK to 6, LINES to 16),
+        "水面" to mapOf(LINK to 4, SPREAD to 2, ROLE to 1, LINES to 24),
+        "熱" to mapOf(LINK to 4, SPREAD to 1, ROLE to 2, LINES to 22, REACH to 130),
+        "主役が光る" to mapOf(LINK to 3, SHAPE to 2, ROLE to 5, MOVE to 0, LINES to 20),
+        "進む時計" to mapOf(GROUPS to 2, LINK to 1, ROLE to 6, SPREAD to 1, LINES to 30, TURN to 0),
+        "くもの巣" to mapOf(LINK to 7, ROLE to 0, GROUPS to 4, LINES to 18)
+    )
+
+    fun apply(c: Context, p: Map<Knob, Int>) {
+        val e = sp(c).edit()
+        for (k in ALL) e.putInt(k.key, p[k] ?: k.std)
+        e.apply()
+    }
+
+    fun isPreset(c: Context, p: Map<Knob, Int>) = ALL.all { it.get(c) == (p[it] ?: it.std) }
+
+    fun describe(c: Context) = "【楽譜の設定】\n" + ALL.filter { shown(c, it) }.joinToString("\n") { "${it.label}：${it.text(it.get(c))}" }
+
+    /** 曲の性格（0＝激しい〜1＝静か）。一度調べた曲は覚えておき、次は最初から合った形で出す */
+    fun soft(c: Context, title: String): Float = sp(c).getFloat("soft:${title.hashCode()}", -1f)
+    fun setSoft(c: Context, title: String, v: Float) = sp(c).edit().putFloat("soft:${title.hashCode()}", v).apply()
+}

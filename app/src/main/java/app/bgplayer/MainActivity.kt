@@ -192,6 +192,7 @@ open class MainActivity : ControllerActivity() {
     private var jacketColorKey: Int? = null
     private var labOpen = false
     private var labScroll = 0
+    private var scoreOpen = false // 設定の中の「楽譜の形・動き・色」を開いているか
 
     private val main = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { load() }
@@ -215,12 +216,13 @@ open class MainActivity : ControllerActivity() {
         val look = Prefs.look(this)
         mix = look == Looks.MIX
         over = look == Looks.OVER
-        ui = if (look == Looks.JACKET || mix || over) Looks.jacket else Looks.record
+        ui = if (look == Looks.JACKET || mix || over) Looks.jacket else if (look == Looks.SCORE) Looks.score else Looks.record
         timerOn = Prefs.timerOn(this) || lockMode
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             songsMode = s.getInt("songsMode", 0)
             labOpen = s.getBoolean("lab", false)
+            scoreOpen = s.getBoolean("score", false)
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
             curListId = s.getLong("list", -1L)
             query = s.getString("q", "") ?: ""
@@ -264,6 +266,7 @@ open class MainActivity : ControllerActivity() {
         outState.putString("q", query)
         outState.putInt("songsMode", songsMode)
         outState.putBoolean("lab", labOpen)
+        outState.putBoolean("score", scoreOpen)
     }
 
     override fun onStart() {
@@ -394,6 +397,7 @@ open class MainActivity : ControllerActivity() {
                 setOnClickListener {
                     if (t == Tab.SONGS && tab == Tab.SONGS) ls = LS.HOME
                     labOpen = false
+                    scoreOpen = false
                     showTab(t)
                     setBarShown(false)
                 }
@@ -426,7 +430,7 @@ open class MainActivity : ControllerActivity() {
             Tab.NOW -> if (timerOn) buildCombo() else buildNow()
             Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
             Tab.TIMER -> buildTimer()
-            Tab.SETTINGS -> if (labOpen) buildLab() else buildSettings()
+            Tab.SETTINGS -> if (labOpen) buildLab() else if (scoreOpen) buildScoreSettings() else buildSettings()
         }
         body.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
         applyEdge()
@@ -464,6 +468,11 @@ open class MainActivity : ControllerActivity() {
         if (tab == Tab.SONGS && songsMode == 1 && ls != LS.HOME) {
             ls = if (ls == LS.PICK && findList(curListId) != null) LS.DETAIL else LS.HOME
             showLists()
+            return
+        }
+        if (tab == Tab.SETTINGS && scoreOpen) {
+            scoreOpen = false
+            showTab(Tab.SETTINGS)
             return
         }
         if (tab == Tab.SETTINGS && labOpen) {
@@ -704,6 +713,7 @@ open class MainActivity : ControllerActivity() {
 
     private fun buildNow(): View {
         if (over) return buildOverNow()
+        if (Prefs.look(this) == Looks.SCORE) return buildScoreNow()
         if (land && !ui.jacket) {
             // レコード版・横向き：左半分に曲名と操作、右半分は大きなレコードで埋める（上下と右ははみ出す）
             val tt = TurntableView(this, ui.accent, bleed = true).also { turntable = it; swipeTracks(it) }
@@ -760,6 +770,33 @@ open class MainActivity : ControllerActivity() {
                 clipChildren = false
                 addView(box, lin(MATCH, 0, 1f))
                 addView(info, lin(MATCH, WRAP).apply { topMargin = px(18f) })
+            }
+        }
+    }
+
+    /** 6 楽譜（タイマーなし）：円い楽譜と、いつもの曲名・操作。絵のタップで再生・一時停止 */
+    private fun buildScoreNow(): View {
+        val pic = ScoreView(this).apply {
+            contentDescription = "楽譜の絵。タップで再生・一時停止"
+            setOnClickListener { togglePlay() }
+        }
+        swipeTracks(pic)
+        fuseView = pic
+        val info = buildNowInfo()
+        return LinearLayout(this).apply {
+            if (land) {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(10f), px(6f), px(20f), px(6f))
+                addView(pic, lin(0, MATCH, 1.1f))
+                addView(info, lin(0, WRAP, 1f).apply { marginStart = px(16f) })
+            } else {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(22f), px(12f), px(22f), px(8f))
+                clipToPadding = false
+                // 絵は、左右の余白まで使って大きく出す
+                addView(pic, lin(MATCH, 0, 1f).apply { marginStart = -px(16f); marginEnd = -px(16f) })
+                addView(info, lin(MATCH, WRAP).apply { topMargin = px(12f) })
             }
         }
     }
@@ -990,6 +1027,7 @@ open class MainActivity : ControllerActivity() {
         val pic: FuseView = when (style) {
             "cd" -> CdFuseView(this)
             "tape" -> TapeFuseView(this).apply { alignTop = !land }
+            "score" -> ScoreView(this).apply { ringTimer = true }
             else -> RingFuseView(this)
         }
         pic.contentDescription = "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止"
@@ -1027,7 +1065,7 @@ open class MainActivity : ControllerActivity() {
         }
 
         refreshFuse()
-        return when {
+        val v = when {
             tapeLand -> object : FrameLayout(this) {
                 // 横向きのカセット：ふだんはカセット全体と、ジャケット・残り時間だけ。
                 // 触ると画面いっぱいのカセットになり、上の暗い帯にタイマー、下の段に曲名とキーが出る。
@@ -1057,8 +1095,8 @@ open class MainActivity : ControllerActivity() {
             land -> LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                // 左下の「^」ボタンにかからないよう、絵の下に余白をとる
-                addView(pic, lin(0, MATCH, 1.1f).apply { setMargins(px(12f), px(10f), px(8f), px(54f)) })
+                // 左下の「^」ボタンにかからないよう、絵の下に余白をとる（楽譜は丸く、角が空いているので要らない）
+                addView(pic, lin(0, MATCH, 1.1f).apply { setMargins(px(12f), px(10f), px(8f), px(if (style == "score") 10f else 54f)) })
                 addView(LinearLayout(this@MainActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(px(8f), px(8f), px(18f), px(12f))
@@ -1094,6 +1132,8 @@ open class MainActivity : ControllerActivity() {
                 addView(keys, lin(MATCH, WRAP).apply { topMargin = px(4f) })
             }
         }
+        if (style == "score") v.setBackgroundColor(ScoreColors.PAPER) // 線の色は、この黒い紙の上で見えるように選んでいる
+        return v
     }
 
     /** 指で動かせる再生位置のバーと、今の位置・曲の長さ（タイマー表示オンの再生中画面用） */
@@ -1550,9 +1590,11 @@ open class MainActivity : ControllerActivity() {
     }
 
     private fun refreshNow(c: Player?) {
-        val title = nowTitle ?: return
         val has = c != null && c.mediaItemCount > 0
         val m = c?.mediaMetadata
+        fuseView?.playing = c?.isPlaying == true
+        fuseView?.title = if (has) (m?.title?.toString() ?: "") else "曲を選んでください"
+        val title = nowTitle ?: return
         title.text = m?.title ?: "曲を選んでください"
         nowArtist?.text = m?.artist ?: if (has) "" else "「曲」タブで曲を選ぶと、ここで再生されます"
         nowPos?.text = if (has) "いま再生中 · ${c!!.currentMediaItemIndex + 1} / ${c.mediaItemCount}" else "停止中"
@@ -1590,8 +1632,6 @@ open class MainActivity : ControllerActivity() {
         }
         turntable?.playing = playing
         turntable?.hasTrack = has
-        fuseView?.playing = playing
-        fuseView?.title = if (has) (m?.title?.toString() ?: "") else "曲を選んでください"
     }
 
     // ───────────────────────── ジャケット画像と背景の色
@@ -3047,7 +3087,8 @@ open class MainActivity : ControllerActivity() {
         var looks = LinearLayout(this)
         listOf(
             Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色",
-            Looks.MIX to "1+4 ミックス", Looks.OVER to "5 ジャケット＋パネル"
+            Looks.MIX to "1+4 ミックス", Looks.OVER to "5 ジャケット＋パネル",
+            Looks.SCORE to "6 楽譜"
         ).forEachIndexed { i, (key, label) ->
             if (i % 2 == 0) {
                 looks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(8f)) }
@@ -3078,6 +3119,9 @@ open class MainActivity : ControllerActivity() {
             })
             looks.addView(card, lin(0, WRAP, 1f).apply { if (i % 2 == 1) marginStart = px(8f) })
         }
+        // 数が半端なときは、右の空きを埋めて大きさをそろえる
+        if (looks.childCount == 1) looks.addView(View(this), lin(0, 1, 1f).apply { marginStart = px(8f) })
+        if (cur == Looks.SCORE && !timerOn) scoreButton(col)
 
         section("タイマー")
         col.addView(Switch(this).apply {
@@ -3111,13 +3155,14 @@ open class MainActivity : ControllerActivity() {
             })
             val curStyle = Prefs.comboStyle(this)
             val styles = listOf(
-                "ring" to "リング", "cd" to "CD", "tape" to "カセット", "split" to "分割"
+                "ring" to "リング", "cd" to "CD", "tape" to "カセット", "split" to "分割", "score" to "楽譜"
             )
             val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(4f)) }
             styles.forEachIndexed { i, (key, label) ->
                 val on = curStyle == key
-                chips.addView(tv(14f, if (on) ui.onAccent else ui.ink, bold = true).apply {
+                chips.addView(tv(13f, if (on) ui.onAccent else ui.ink, bold = true).apply {
                     text = label
+                    maxLines = 1
                     gravity = Gravity.CENTER
                     minHeight = px(44f)
                     background = pressable(roundRect(if (on) ui.accent else 0, pxf(22f), px(1f), if (on) ui.accent else ui.line), pxf(22f))
@@ -3128,9 +3173,10 @@ open class MainActivity : ControllerActivity() {
                             showTab(Tab.SETTINGS)
                         }
                     }
-                }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
+                }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(6f) })
             }
             col.addView(chips)
+            if (curStyle == "score") scoreButton(col)
             if (curStyle == "split") {
                 // 分割の本体の色
                 val curBody = Prefs.bodyColor(this)
@@ -3207,6 +3253,7 @@ open class MainActivity : ControllerActivity() {
                     "cd" -> "CD：ふたの中で、今の曲のジャケットを刷ったCDが回ります。手前の液晶に曲の番号と残り時間。"
                     "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面。上の銀色のキーは押し込まれます。横向きでは、触るまでカセットだけを表示します。"
                     "split" -> "分割：1枚の板に、題名・ジャケット・再生・タイマー・進み具合の目盛り。板の色はふだんジャケットに合わせて変わります。プレイリストに風景の絵を付けると、その絵の色が優先されます。タイマーの数字と目盛りの色で、作業中か休憩中かがわかります。数字をタップするとタイマー画面へ。"
+                    "score" -> "楽譜：ジャケットのまわりの線が、流れている音に合わせて伸び縮みします。内側の輪が低い音、外側が高い音。線の色はジャケットから選びます。ジャケットのふちの細い輪がタイマーの残り時間です。"
                     else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
                 } + "\nタイマーと曲は連動しています。再生ボタンや絵・ジャケットをタップすると、タイマーと曲がいっしょに始まり、いっしょに止まります。"
                 setLineSpacing(0f, 1.4f)
@@ -3466,9 +3513,126 @@ open class MainActivity : ControllerActivity() {
         return scroll
     }
 
+    private fun scoreButton(col: LinearLayout) = col.addView(pill("楽譜の形・動き・色を変える", false, 48f) {
+        scoreOpen = true
+        showTab(Tab.SETTINGS)
+    }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), px(4f)) })
+
+    /** 設定の中の「楽譜の形・動き・色」：上の絵を見ながら、下のつまみ（ScoreOpts）を変える */
+    private fun buildScoreSettings(): View {
+        val pic = ScoreView(this).apply {
+            contentDescription = "楽譜の絵の見本。タップで再生・一時停止"
+            setOnClickListener { togglePlay() }
+        }
+        fuseView = pic
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(18f), px(4f), px(18f), px(if (land) 60f else 24f))
+        }
+        val scroll = ScrollView(this).apply { addView(col) }
+
+        fun chips(names: List<String>, on: (Int) -> Boolean, label: String, pick: (Int) -> Unit) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            var picked: View? = null
+            names.forEachIndexed { i, n ->
+                val sel = on(i)
+                val v = tv(14f, if (sel) ui.onAccent else ui.ink, bold = true).apply {
+                    text = n
+                    gravity = Gravity.CENTER
+                    minHeight = px(44f)
+                    setPadding(px(14f), 0, px(14f), 0)
+                    background = pressable(roundRect(if (sel) ui.accent else 0, pxf(22f), px(1f), if (sel) ui.accent else ui.line), pxf(22f))
+                    contentDescription = "$label：$n" + if (sel) "（使用中）" else ""
+                    setOnClickListener { if (!sel) pick(i) }
+                }
+                if (sel) picked = v
+                row.addView(v, lin(WRAP, WRAP).apply { if (i > 0) marginStart = px(8f) })
+            }
+            val hs = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+            col.addView(hs, lin(MATCH, WRAP).apply { topMargin = px(6f) })
+            // 選んでいるものが右の外に隠れていたら、見える所まで動かす
+            picked?.let { p -> hs.post { hs.scrollTo((p.left - px(40f)).coerceAtLeast(0), 0) } }
+        }
+
+        fun fill() {
+            val y = scroll.scrollY
+            col.removeAllViews()
+            fun changed() {
+                pic.reload()
+                fill()
+            }
+            col.addView(tv(14f, ui.mute).apply {
+                text = "← 設定"
+                minHeight = px(44f)
+                gravity = Gravity.CENTER_VERTICAL
+                background = pressable(null, pxf(12f))
+                setOnClickListener { scoreOpen = false; showTab(Tab.SETTINGS) }
+            })
+            col.addView(tv(13f, ui.mute, bold = true).apply { text = "できあいの組み合わせ" })
+            chips(ScoreOpts.PRESETS.map { it.first }, { ScoreOpts.isPreset(this, ScoreOpts.PRESETS[it].second) }, "組み合わせ") {
+                ScoreOpts.apply(this, ScoreOpts.PRESETS[it].second)
+                changed()
+            }
+            for ((part, knobs) in ScoreOpts.PARTS) {
+                col.addView(tv(20f, ui.ink, black = true).apply { text = part }, lin(MATCH, WRAP).apply { topMargin = px(24f) })
+                for (k in knobs) {
+                    if (!ScoreOpts.shown(this, k)) continue
+                    val now = k.get(this)
+                    val name = tv(14f, ui.ink, bold = true)
+                    fun show(v: Int) { name.text = if (k.names.isEmpty()) "${k.label}　${k.text(v)}" else k.label }
+                    show(now)
+                    col.addView(name, lin(MATCH, WRAP).apply { topMargin = px(14f) })
+                    if (k.names.isNotEmpty()) {
+                        chips(k.names, { it == now }, k.label) { k.set(this, it); changed() }
+                        k.notes.getOrNull(now)?.let { n ->
+                            col.addView(tv(13f, ui.mute).apply { text = n; setLineSpacing(0f, 1.35f) }, lin(MATCH, WRAP).apply { topMargin = px(6f) })
+                        }
+                    } else col.addView(SeekBar(this).apply {
+                        max = (k.max - k.min) / k.step
+                        progress = (now - k.min) / k.step
+                        progressTintList = ColorStateList.valueOf(ui.accent)
+                        progressBackgroundTintList = ColorStateList.valueOf(ui.track)
+                        thumbTintList = ColorStateList.valueOf(ui.accent)
+                        contentDescription = k.label
+                        setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                            override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+                                if (!fromUser) return
+                                val v = k.min + p * k.step
+                                k.set(this@MainActivity, v)
+                                show(v)
+                                pic.reload()
+                            }
+                            override fun onStartTrackingTouch(s: SeekBar) {}
+                            override fun onStopTrackingTouch(s: SeekBar) {}
+                        })
+                    }, lin(MATCH, px(44f)))
+                }
+            }
+            col.addView(pill("設定をコピー", false, 46f) {
+                getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("BGプレーヤー", ScoreOpts.describe(this)))
+                toast("コピーしました。チャットに貼って渡せます")
+            }, lin(MATCH, WRAP).apply { topMargin = px(24f) })
+            scroll.post { scroll.scrollTo(0, y) }
+        }
+        fill()
+        return LinearLayout(this).apply {
+            setBackgroundColor(ScoreColors.PAPER)
+            if (land) {
+                orientation = LinearLayout.HORIZONTAL
+                addView(pic, lin(0, MATCH, 1f).apply { setMargins(px(8f), px(8f), 0, px(8f)) })
+                addView(scroll, lin(0, MATCH, 1.1f))
+            } else {
+                orientation = LinearLayout.VERTICAL
+                addView(pic, lin(MATCH, 0, 0.8f).apply { topMargin = px(8f) })
+                addView(scroll, lin(MATCH, 0, 1f))
+            }
+        }
+    }
+
     /** 設定画面のデザイン見本 */
     private inner class LookPreview(private val key: String) : View(this@MainActivity) {
-        private val jacket = key != Looks.RECORD
+        private val jacket = key != Looks.RECORD && key != Looks.SCORE
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
 
@@ -3508,6 +3672,34 @@ open class MainActivity : ControllerActivity() {
                 c.drawRoundRect(r, h * 0.08f, h * 0.08f, p)
                 p.color = Color.WHITE
                 c.drawCircle(w / 2, h * 0.82f, h * 0.06f, p)
+            } else if (key == Looks.SCORE) {
+                // 黒い紙・丸いジャケット・まわりの線
+                p.color = ScoreColors.PAPER
+                c.drawRoundRect(r, pxf(12f), pxf(12f), p)
+                val cx = w / 2
+                val cy = h / 2
+                val rr = h * 0.2f
+                c.save()
+                c.clipPath(android.graphics.Path().apply { addCircle(cx, cy, rr, android.graphics.Path.Direction.CW) })
+                c.drawBitmap(Art.scene(0, 256), null, RectF(cx - rr, cy - rr, cx + rr, cy + rr), p)
+                c.restore()
+                p.strokeWidth = pxf(1.2f)
+                val cols = intArrayOf(0xFFF6C89A.toInt(), 0xFFFF8A5C.toInt(), 0xFF3FB3B8.toInt())
+                var px0 = 0f
+                var py0 = 0f
+                for (i in 0..30) {
+                    val a = i / 30f * 6.2832f
+                    val k = i % 30
+                    val out = rr * (1.45f + 0.55f * Math.abs(Math.sin(k * 1.7) * Math.cos(k * 0.6)).toFloat())
+                    val x = cx + Math.cos(a.toDouble()).toFloat() * out
+                    val y = cy + Math.sin(a.toDouble()).toFloat() * out
+                    p.color = cols[k * 7 % 3]
+                    c.drawLine(cx + Math.cos(a.toDouble()).toFloat() * rr * 1.18f, cy + Math.sin(a.toDouble()).toFloat() * rr * 1.18f, x, y, p)
+                    c.drawCircle(x, y, pxf(1.8f), p)
+                    if (i > 0) c.drawLine(px0, py0, x, y, p)
+                    px0 = x
+                    py0 = y
+                }
             } else {
                 p.color = 0xFF17161A.toInt()
                 c.drawRoundRect(r, pxf(12f), pxf(12f), p)
@@ -3834,6 +4026,7 @@ open class MainActivity : ControllerActivity() {
         }
         tDur?.text = fmtMs(dur)
         turntable?.progress = frac
+        fuseView?.songFrac = frac
         if (miniBox.visibility == View.VISIBLE) miniBar.progress = (frac * 1000).toInt()
         comboBar?.progress = (frac * 1000).toInt()
     }

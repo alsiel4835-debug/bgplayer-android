@@ -37,7 +37,7 @@ object Prefs {
     fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
     fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()
 
-    /** タイマー表示オンのときの再生中画面：split（上下に分割）／ring（レコードの二重リング）／cd（ディスクマン）／tape（カセット） */
+    /** タイマー表示オンのときの再生中画面：split（上下に分割）／ring（レコードの二重リング）／cd（ディスクマン）／tape（カセット）／score（円い楽譜） */
     fun comboStyle(c: Context): String {
         val v = sp(c).getString("comboStyle", "ring") ?: "ring"
         return if (v == "type") "cd" else v // 「数字」はなくなり、代わりに「CD」
@@ -54,7 +54,7 @@ object Prefs {
     fun setWorkColor(c: Context, v: Int) = sp(c).edit().putInt("workColor", v).apply()
     fun setBreakColor(c: Context, v: Int) = sp(c).edit().putInt("breakColor", v).apply()
 
-    /** 見た目：Looks.RECORD か Looks.JACKET */
+    /** 見た目：Looks の RECORD・JACKET・MIX・OVER・SCORE */
     fun look(c: Context): String = sp(c).getString("look", Looks.RECORD) ?: Looks.RECORD
     fun setLook(c: Context, v: String) = sp(c).edit().putString("look", v).apply()
 

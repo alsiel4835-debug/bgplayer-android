@@ -46,7 +46,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        // 流れる音を「楽譜」の絵に使えるよう、出口に写し取りを挟んだ部品（TapRenderers）で作る
+        val player = ExoPlayer.Builder(this, TapRenderers(this))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
