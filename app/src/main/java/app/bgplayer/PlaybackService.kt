@@ -22,6 +22,7 @@ import androidx.media3.session.MediaSessionService
  */
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var store: QueueStore? = null
 
     // 画面が消えたら、次につけたときに見えるよう、ロック画面の上に分割の画面を出しておく（設定がオンのとき）
     private val screenOff = object : BroadcastReceiver() {
@@ -78,10 +79,15 @@ class PlaybackService : MediaSessionService() {
                 if (n <= 1 || errors > n) return
                 if (player.hasNextMediaItem()) player.seekToNextMediaItem()
                 else player.seekToDefaultPosition(player.currentTimeline.getFirstWindowIndex(player.shuffleModeEnabled).coerceAtLeast(0))
-                player.prepare()
-                player.play()
+                player.prepare() // 流していたなら、そのまま次の曲が流れる（止まっていたなら、止まったまま）
             }
         })
+
+        // 前に閉じたときの続きを用意する（流し始めはしない）
+        store = QueueStore(this, player).also {
+            player.addListener(it)
+            it.restore()
+        }
 
         // 通知（ロック画面のものも含む）をタップすると、ロック画面用の大きな操作画面を開く
         val open = PendingIntent.getActivity(
@@ -109,6 +115,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+        store?.close()
+        store = null
         session?.run {
             player.release()
             release()
