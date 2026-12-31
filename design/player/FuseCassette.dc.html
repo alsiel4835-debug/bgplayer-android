@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>融合6 カセットのテープ量</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes fspin{to{transform:rotate(360deg)}}
+@keyframes feq{0%,100%{transform:scaleY(0.35)}50%{transform:scaleY(1)}}
+@keyframes fwave{to{transform:translateX(-80px)}}
+@keyframes fpan{0%{background-position:0% 0%}50%{background-position:100% 30%}100%{background-position:0% 0%}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1C1A1F; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: #3A1F1A; color: #FF8A70">A面 · 作業 2 / 4</span>
+    <span style="font-size: 12px; color: #A8A2AD">左のテープ＝残り時間</span>
+  </div>
+  <div style="position: relative; width: 350px; height: 226px; margin-top: 30px; border-radius: 18px; background: #2E2C33; box-shadow: 0 20px 40px rgba(0,0,0,0.5), inset 0 0 0 2px #3C3A42">
+    <div style="position: absolute; left: 18px; right: 18px; top: 16px; height: 150px; border-radius: 10px; background: #EFE8DA; overflow: hidden">
+      <div style="height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: linear-gradient(90deg, {{sky}}, {{sun}} 55%, {{sea}})">
+        <span style="font-size: 13px; font-weight: 900; color: #1E1B22">A</span>
+        <span style="font-size: 14px; font-weight: 900; color: #1E1B22; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{title}}</span>
+      </div>
+      <div style="position: absolute; left: 50px; right: 50px; top: 50px; height: 86px; border-radius: 43px; background: #1A1820"></div>
+      <span style="position: absolute; left: {{lx}}px; top: {{ly}}px; width: {{ld}}px; height: {{ld}}px; border-radius: 50%; background: #4A3426"></span>
+      <span style="position: absolute; left: {{rx}}px; top: {{ry}}px; width: {{rd}}px; height: {{rd}}px; border-radius: 50%; background: #4A3426"></span>
+      <span style="position: absolute; left: 68px; top: 75px; width: 36px; height: 36px; border-radius: 50%; background: repeating-conic-gradient(#F2EFE9 0 20deg, #CFC8BB 20deg 60deg); animation: fspin 2.4s linear infinite; animation-play-state: {{play}}"></span>
+      <span style="position: absolute; left: 210px; top: 75px; width: 36px; height: 36px; border-radius: 50%; background: repeating-conic-gradient(#F2EFE9 0 20deg, #CFC8BB 20deg 60deg); animation: fspin 2.4s linear infinite; animation-play-state: {{play}}"></span>
+      <span style="position: absolute; left: 116px; top: 80px; width: 82px; height: 26px; border-radius: 4px; background: #101014; color: #FF8A70; font-size: 15px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums">{{remTxt}}</span>
+    </div>
+    <div style="position: absolute; left: 90px; right: 90px; bottom: 0; height: 40px; background: #3A3840; clip-path: polygon(10% 0, 90% 0, 100% 100%, 0 100%)"></div>
+  </div>
+  <div style="margin-top: 22px"><div style="font-size: 20px; font-weight: 900">{{title}}</div><div style="font-size: 13px; color: #A8A2AD; margin-top: 2px">{{artist}} · {{songPos}} / {{songLen}}</div></div>
+  <div style="display: flex; gap: 6px; margin-top: 18px">
+    <span style="flex: 1; height: 54px; border-radius: 8px; background: #2E2C33; box-shadow: inset 0 -4px 0 #1A191D; display: grid; place-items: center; font-size: 16px">◀◀</span>
+    <button onClick="{{toggle}}" style="flex: 1.4; height: 54px; border-radius: 8px; border: 0; background: {{keyBg}}; color: {{keyFg}}; box-shadow: {{keySh}}; font-size: 16px; font-weight: 900">{{keyLabel}}</button>
+    <span style="flex: 1; height: 54px; border-radius: 8px; background: #2E2C33; box-shadow: inset 0 -4px 0 #1A191D; display: grid; place-items: center; font-size: 16px">▶▶</span>
+  </div>
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; margin-top: 12px; line-height: 1.5">テープが右に巻き取られるほど休憩が近い。<br>休憩になったらB面（休憩の曲）に裏返る</div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #4A4650; border-radius: 14px">
+    <span style="font-size: 12px; color: #A8A2AD; margin-right: auto">試す</span>
+    <button onClick="{{toggle}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">{{playLabel}}</button>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const SONGS = [['Gymnopédie No.1','サティ',212,0],['Clair de Lune','ドビュッシー',302,1],['Nocturne Op.9 No.2','ショパン',270,2],['The Entertainer','ジョプリン',238,3],['Arabesque No.1','ドビュッシー',260,0],['Für Elise','ベートーヴェン',218,5]];
+    const t = this.state.t, playing = this.state.playing;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const el = t * 1500, rem = 1500 - el;
+    let acc = 0, ci = 0, inSong = 0;
+    SONGS.forEach((s, i) => { if (el >= acc && el < acc + s[2]) { ci = i; inSong = el - acc; } acc += s[2]; });
+    if (t >= 1) { ci = SONGS.length - 1; inSong = SONGS[ci][2]; }
+    const cs = SONGS[ci], cp = P[cs[3]];
+    const base = {
+      t: t, playing: playing, done: t >= 1,
+      remTxt: t >= 1 ? '0:00' : fmt(rem), remMin: Math.ceil(rem / 60),
+      deg: Math.round(t * 360), pct: Math.round(t * 100),
+      title: cs[0], artist: cs[1], sky: cp[0], sun: cp[1], sea: cp[2],
+      songPos: fmt(inSong), songLen: fmt(cs[2]), songPct: Math.round(inSong / cs[2] * 100),
+      play: playing ? 'running' : 'paused',
+      playLabel: playing ? '音楽 ❚❚' : '音楽 ▶',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 })
+    };
+    const f = 1 - t, r0 = 22, r1 = 56;
+    const rl = Math.sqrt(r0 * r0 + f * (r1 * r1 - r0 * r0)), rr = Math.sqrt(r0 * r0 + (1 - f) * (r1 * r1 - r0 * r0));
+    return Object.assign(base, {
+      lx: Math.round(86 - rl), ly: Math.round(93 - rl), ld: Math.round(rl * 2),
+      rx: Math.round(228 - rr), ry: Math.round(93 - rr), rd: Math.round(rr * 2),
+      keyLabel: playing ? '❚❚ 再生中' : '▶ 再生', keyBg: playing ? '#FF4F2E' : '#2E2C33', keyFg: playing ? '#17161A' : '#F2EFE9',
+      keySh: playing ? 'inset 0 3px 0 rgba(0,0,0,0.25)' : 'inset 0 -4px 0 #1A191D'
+    });
+  }
+}
+</script>
+</body>
+</html>

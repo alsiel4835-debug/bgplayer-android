@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>オシロスコープ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=BIZ+UDGothic:wght@400;700&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes sweep{from{stroke-dashoffset:0}to{stroke-dashoffset:-120}}
+.wave{animation:sweep 2.4s linear infinite}
+@media (prefers-reduced-motion: reduce){.wave{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; padding: 24px 20px; background: #2b2e2c; color: #d8dcd8; font-family: 'Share Tech Mono', 'BIZ UDGothic', monospace; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; justify-content: space-between; font-size: 14px; color: #9aa29c"><span>CH1 · AUDIO</span><span>48kHz / 24bit</span></div>
+
+  <div style="width: 350px; height: 300px; box-sizing: border-box; border-radius: 18px; background: #0a120d; border: 10px solid #1a1c1b; box-shadow: inset 0 0 40px rgba(125,255,168,0.12); position: relative; overflow: hidden" role="img" aria-label="ジャケット代わりの波形表示：再生中の音の形">
+    <svg aria-hidden="true" width="330" height="280" viewBox="0 0 330 280" style="position: absolute; inset: 0">
+      <g stroke="#1f3a2a" stroke-width="1">
+        <path d="M0 35H330M0 70H330M0 105H330M0 175H330M0 210H330M0 245H330M41 0V280M82 0V280M124 0V280M206 0V280M248 0V280M289 0V280"/>
+      </g>
+      <path d="M0 140H330M165 0V280" stroke="#2c5a3e" stroke-width="1.5"/>
+      <path d="M0 140 C10 90 20 90 30 140 C40 190 50 190 60 140 C66 112 72 100 82 120 C92 140 96 176 110 160 C124 144 128 70 142 80 C156 90 160 200 176 196 C192 192 194 108 208 112 C222 116 226 168 240 170 C254 172 258 120 272 116 C286 112 290 150 300 146 C310 142 320 120 330 128" stroke="{{phosphor}}" stroke-width="3" fill="none" stroke-dasharray="1000 0" style="filter: drop-shadow(0 0 6px {{phosphor}})"/>
+    </svg>
+    <div style="position: absolute; left: 12px; top: 10px; font-size: 12px; color: {{phosphor}}">2.0V/div</div>
+    <div style="position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: {{phosphor}}">5ms/div</div>
+  </div>
+
+  <div style="background: #0a120d; border-radius: 10px; padding: 12px 14px; color: {{phosphor}}">
+    <div style="font-family: 'BIZ UDGothic', sans-serif; font-size: 22px; font-weight: 700">G線上のアリア</div>
+    <div style="font-family: 'BIZ UDGothic', sans-serif; font-size: 14px; margin-top: 4px; opacity: 0.8">J.S.バッハ · 管弦楽組曲 第3番</div>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 12px; font-size: 13px">
+      <span>T 02:07</span><span>LEN 05:12</span><span>PK -3.1dB</span>
+    </div>
+  </div>
+
+  <div style="display: flex; justify-content: space-between; align-items: flex-start">
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #9aa29c">
+      <button aria-label="前の曲" style="width: 72px; height: 72px; border-radius: 50%; border: 0; background: #1a1c1b; box-shadow: inset 0 -4px 0 #0d0e0d, 0 0 0 4px #3a3e3b; color: #d8dcd8; font-size: 20px">◁◁</button>
+      <span>PREV</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #9aa29c">
+      <button aria-label="一時停止" style="width: 96px; height: 96px; border-radius: 50%; border: 0; background: #1a1c1b; box-shadow: inset 0 -4px 0 #0d0e0d, 0 0 0 4px {{phosphor}}; color: {{phosphor}}; font-size: 26px">‖</button>
+      <span>RUN / STOP</span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; color: #9aa29c">
+      <button aria-label="次の曲" style="width: 72px; height: 72px; border-radius: 50%; border: 0; background: #1a1c1b; box-shadow: inset 0 -4px 0 #0d0e0d, 0 0 0 4px #3a3e3b; color: #d8dcd8; font-size: 20px">▷▷</button>
+      <span>NEXT</span>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 8px; font-size: 13px">
+    <span style="flex: 1; text-align: center; padding: 10px 0; border-radius: 8px; background: #1a1c1b; color: {{phosphor}}">波形</span>
+    <span style="flex: 1; text-align: center; padding: 10px 0; border-radius: 8px; background: #1a1c1b">スペクトル</span>
+    <span style="flex: 1; text-align: center; padding: 10px 0; border-radius: 8px; background: #1a1c1b">リサージュ</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phosphor":{"editor":"color","default":"#7dffa8","options":["#7dffa8","#ffb347","#7fd8ff","#ff7a90"]},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { phosphor: this.props.phosphor ?? '#7dffa8' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案B 曲の終わりで区切る</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: #3A1F1A; color: #FF8A70">作業 2 / 4 · 25分</span>
+    <span style="font-size: 12px; color: #A8A2AD">いま 23:22 経過</span>
+  </div>
+
+  <div style="text-align: center; margin-top: 30px">
+    <div style="font-size: 14px; color: #CFC9D3">休憩まで</div>
+    <div style="font-size: 92px; font-weight: 900; line-height: 1.05; letter-spacing: -1px">{{big}}</div>
+    <div style="font-size: 14px; color: {{subColor}}; margin-top: 6px; min-height: 40px; padding: 0 10px; line-height: 1.45; white-space: pre-line">{{sub}}</div>
+  </div>
+
+  <div style="display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px; border-radius: 16px; background: #1F1D23">
+    <span style="position: relative; flex: none; width: 52px; height: 52px; border-radius: 10px; overflow: hidden; background: #E8D5F2"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: #B98EE8"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: #5F6FC2"></span></span>
+    <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 700">Clair de Lune</span><span style="font-size: 12px; color: #A8A2AD">ドビュッシー · 残り 3:24</span></span>
+  </div>
+
+  <div style="margin-top: 22px; font-size: 13px; font-weight: 700; color: #CFC9D3">20分〜30分の流れ</div>
+  <div style="position: relative; height: 92px; margin-top: 10px">
+    <div style="position: absolute; left: 0; top: 30px; height: 26px; width: {{workW}}px; background: rgba(255,79,46,0.20); border-radius: 8px 0 0 8px"></div>
+    <div style="position: absolute; left: {{workW}}px; top: 30px; height: 26px; right: 0; background: rgba(63,191,168,0.22); border-radius: 0 8px 8px 0"></div>
+    <sc-for list="{{segs}}" as="g" hint-placeholder-count="3">
+      <div style="position: absolute; top: 36px; height: 14px; left: {{g.x}}px; width: {{g.w}}px; border-radius: 4px; background: {{g.c}}"></div>
+    </sc-for>
+    <div style="position: absolute; left: 118px; top: 22px; width: 2px; height: 42px; background: #F2EFE9"></div>
+    <div style="position: absolute; left: 106px; top: 0; font-size: 12px; color: #F2EFE9">いま</div>
+    <div style="position: absolute; left: 175px; top: 22px; width: 0; height: 42px; border-left: 2px dashed {{c25}}"></div>
+    <div style="position: absolute; left: 160px; top: 68px; font-size: 12px; color: {{c25}}">25:00</div>
+    <div style="position: absolute; left: 236px; top: 22px; width: 2px; height: 42px; background: {{cEnd}}"></div>
+    <div style="position: absolute; left: 212px; top: 68px; font-size: 12px; color: {{cEnd}}">曲の終わり</div>
+    <div style="position: absolute; left: 0; top: 68px; font-size: 12px; color: #8E8894">20:00</div>
+    <div style="position: absolute; right: 0; top: 68px; font-size: 12px; color: #8E8894">30:00</div>
+  </div>
+
+  <div style="display: flex; background: #26242B; border-radius: 22px; padding: 4px; margin-top: 14px">
+    <button onClick="{{setSong}}" aria-pressed="{{isSong}}" style="flex: 1; height: 38px; border: 0; border-radius: 18px; background: {{songBg}}; color: {{songFg}}; font-size: 13px; font-weight: 700">曲の終わりまで待つ</button>
+    <button onClick="{{setExact}}" aria-pressed="{{isExact}}" style="flex: 1; height: 38px; border: 0; border-radius: 18px; background: {{exBg}}; color: {{exFg}}; font-size: 13px; font-weight: 700">25:00ぴったり</button>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 14px; opacity: {{capOp}}">
+    <span style="font-size: 13px; color: #CFC9D3; margin-right: auto">延ばすのは最大</span>
+    <sc-for list="{{caps}}" as="c" hint-placeholder-count="3">
+      <button onClick="{{c.pick}}" style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid {{c.bd}}; background: {{c.bg}}; color: {{c.fg}}; font-size: 13px; font-weight: 700">{{c.label}}</button>
+    </sc-for>
+  </div>
+
+  <button onClick="{{toggleSub}}" aria-pressed="{{subOn}}" style="display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; border: 0; background: #1F1D23; color: #F2EFE9; text-align: left">
+    <span style="flex-grow: 1; font-size: 13px; line-height: 1.4">延びた分は休憩から引いて、全体の時間を守る</span>
+    <span style="flex: none; width: 44px; height: 26px; border-radius: 13px; background: {{swBg}}; position: relative"><span style="position: absolute; top: 3px; left: {{swX}}px; width: 20px; height: 20px; border-radius: 50%; background: #F2EFE9"></span></span>
+  </button>
+
+  <div style="flex-grow: 1"></div>
+  <div style="font-size: 12px; color: #A8A2AD; line-height: 1.6; text-align: center">{{note}}</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { mode: 'song', cap: 3, sub: true }; }
+  renderVals() {
+    const W = 350, X = t => Math.round((t - 1200) / 600 * W);
+    const m = this.state.mode, cap = this.state.cap, sub = this.state.sub;
+    const songEnd = 1606, over = songEnd - 1500;
+    const fits = over <= cap * 60;
+    const useSong = m === 'song' && fits;
+    const breakAt = useSong ? songEnd : 1500;
+    const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    let sub1;
+    if (m === 'exact') sub1 = '25:00で休憩へ。今の曲は10秒かけて小さくなり、休憩の曲に変わります';
+    else if (fits) sub1 = 'この曲が終わる 26:46 に休憩へ（+1:46）' + (sub ? '\n休憩は 5:00 → 3:14 に' : '');
+    else sub1 = '曲が長くて上限（+' + cap + '分）を超えるので、25:00で小さくして終えます';
+    return {
+      big: fmt(breakAt - 1402),
+      sub: sub1,
+      subColor: useSong ? '#7FD3B0' : '#CFC9D3',
+      workW: X(breakAt),
+      segs: [
+        { x: 0, w: X(1304) - 2, c: '#F6C89A' },
+        { x: X(1304), w: X(1606) - X(1304) - 2, c: '#B98EE8' },
+        { x: X(breakAt) + 2, w: W - X(breakAt) - 2, c: '#3FBFA8' }
+      ],
+      c25: useSong ? '#8E8894' : '#FF8A70',
+      cEnd: useSong ? '#7FD3B0' : '#5A5560',
+      isSong: m === 'song', isExact: m === 'exact',
+      songBg: m === 'song' ? '#F2EFE9' : 'transparent', songFg: m === 'song' ? '#17161A' : '#CFC9D3',
+      exBg: m === 'exact' ? '#F2EFE9' : 'transparent', exFg: m === 'exact' ? '#17161A' : '#CFC9D3',
+      setSong: () => this.setState({ mode: 'song' }),
+      setExact: () => this.setState({ mode: 'exact' }),
+      capOp: m === 'song' ? 1 : 0.4,
+      caps: [1, 3, 5].map(n => ({ label: '+' + n + '分', bd: n === cap ? '#F2EFE9' : '#4A4650', bg: n === cap ? '#F2EFE9' : 'transparent', fg: n === cap ? '#17161A' : '#CFC9D3', pick: () => this.setState({ cap: n }) })),
+      subOn: sub, swBg: sub ? '#3FBFA8' : '#4A4650', swX: sub ? 21 : 3,
+      toggleSub: () => this.setState({ sub: !sub }),
+      note: '「+1分」を選ぶと、この曲は長すぎるので25:00で終わる動きも試せます'
+    };
+  }
+}
+</script>
+</body>
+</html>

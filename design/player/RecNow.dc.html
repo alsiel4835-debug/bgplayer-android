@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>レコード 再生中</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rec{animation:spin 7s linear infinite}
+.rec.off{animation-play-state:paused}
+@media (prefers-reduced-motion: reduce){.rec{animation:none}}
+.root{width:100vw;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;gap:2.2vh;padding:3vh 6vw;overflow:hidden}
+.deck{position:relative;width:min(88vw,42vh);height:min(88vw,42vh);flex:none;align-self:center}
+.info{display:flex;flex-direction:column;justify-content:center;gap:2.8vh;flex-grow:1;min-height:0;min-width:0}
+.ttl{font-size:clamp(20px,3.3vh,32px)}
+.pb{width:clamp(60px,9.6vh,84px);height:clamp(60px,9.6vh,84px)}
+@media (orientation: landscape){.root{flex-direction:row;align-items:center;gap:5vw;padding:5vh 5vw 5vh 3vw}.deck{width:min(44vw,88vh);height:min(44vw,88vh)}.info{justify-content:center;gap:2.6vh}.ttl{font-size:clamp(20px,7vh,32px)}.pb{width:clamp(56px,18vh,76px);height:clamp(56px,18vh,76px)}}
+@media (max-height: 420px){.nx{display:none}}
+</style>
+</helmet>
+<div class="root" style="background: #17161a; color: #f2efe9; font-family: 'Zen Kaku Gothic New', sans-serif">
+  <div class="deck" style="border-radius: 7%; background: #2a2730; box-shadow: inset 0 0 0 1px #3a3640, 0 24px 40px -20px #000">
+    <div class="{{recClass}}" style="position: absolute; left: 6%; top: 6%; width: 88%; height: 88%; border-radius: 50%; background: repeating-radial-gradient(circle, #101012 0 2px, #1d1d21 2px 3px); box-shadow: 0 0 0 4px #0b0b0c">
+      <div style="position: absolute; left: 32%; top: 32%; width: 36%; height: 36%; border-radius: 50%; background: {{cur.color}}; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #1a0f0c; text-align: center; overflow: hidden">
+        <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.08em">{{cur.label}}</span>
+        <span style="width: 9px; height: 9px; border-radius: 50%; background: #17161a; margin-top: 5px"></span>
+      </div>
+    </div>
+    <svg aria-hidden="true" viewBox="0 0 120 230" style="position: absolute; right: 2%; top: 3%; width: 35%; height: auto">
+      <circle cx="88" cy="30" r="22" fill="#4a4650"/>
+      <circle cx="88" cy="30" r="9" fill="#cfc8d6"/>
+      <path d="{{armPath}}" stroke="#cfc8d6" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <div class="info">
+    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #a8a2ad">
+      <span>いま再生中 · {{pos}}</span>
+      <span style="border: 1px solid #4a4650; border-radius: 999px; padding: 4px 12px">SIDE A · 33⅓</span>
+    </div>
+    <div style="min-width: 0">
+      <h1 class="ttl" style="margin: 0; font-weight: 900; line-height: 1.12; overflow-wrap: anywhere">{{cur.title}}</h1>
+      <p style="margin: 5px 0 0; font-size: 15px; color: #a8a2ad">{{cur.artist}}</p>
+    </div>
+    <div>
+      <div style="height: 6px; border-radius: 3px; background: #34303a; overflow: hidden"><div style="width: {{cur.pct}}; height: 100%; background: {{cur.color}}"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 12px; color: #a8a2ad; margin-top: 8px; font-variant-numeric: tabular-nums"><span>{{cur.now}}</span><span>{{cur.len}}</span></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <button onClick="{{toggleShuffle}}" aria-label="シャッフル" aria-pressed="{{shufOn}}" style="width: 48px; height: 48px; border: 0; border-radius: 50%; background: {{shufBg}}; color: {{shufColor}}; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3M14 10c.8-1.6 1.7-3 3-3h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+      <button onClick="{{prev}}" aria-label="前の曲" style="width: 52px; height: 52px; border: 0; background: none; color: #f2efe9; display: grid; place-items: center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button class="pb" onClick="{{toggle}}" aria-label="{{playLabel}}" style="border: 0; border-radius: 50%; background: {{cur.color}}; color: #17161a; display: grid; place-items: center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="currentColor"><path d="{{playIcon}}"/></svg></button>
+      <button onClick="{{next}}" aria-label="次の曲" style="width: 52px; height: 52px; border: 0; background: none; color: #f2efe9; display: grid; place-items: center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button onClick="{{toggleRepeat}}" aria-label="リピート" aria-pressed="{{repOn}}" style="width: 48px; height: 48px; border: 0; border-radius: 50%; background: {{repBg}}; color: {{repColor}}; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></svg></button>
+    </div>
+    <div class="nx" style="border-top: 1px solid #2f2b34; padding-top: 12px; display: flex; justify-content: space-between; gap: 12px; font-size: 14px">
+      <span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap"><span style="color: #a8a2ad; font-size: 12px; margin-right: 10px">次の曲</span>{{nextT.title}}</span><span style="color: #a8a2ad; flex: none">{{nextT.len}}</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 0, playing: true, shuffle: false, repeat: false };
+  }
+  tracks() {
+    return [
+      { title: 'Gymnopédie No.1', artist: 'エリック・サティ', label: 'SATIE', len: '3:32', now: '1:24', pct: '40%', color: '#ff4f2e' },
+      { title: 'Clair de Lune', artist: 'クロード・ドビュッシー', label: 'DEBUSSY', len: '5:02', now: '0:41', pct: '14%', color: '#f2c14e' },
+      { title: 'Nocturne Op.9 No.2', artist: 'フレデリック・ショパン', label: 'CHOPIN', len: '4:30', now: '2:21', pct: '52%', color: '#8fa8ff' },
+      { title: 'The Entertainer', artist: 'スコット・ジョプリン', label: 'JOPLIN', len: '3:58', now: '1:46', pct: '45%', color: '#7cc6a4' },
+      { title: 'Air on the G String', artist: 'J.S.バッハ', label: 'BACH', len: '5:12', now: '3:02', pct: '58%', color: '#e78fb3' },
+      { title: 'Für Elise', artist: 'ベートーヴェン', label: 'BEETHOVEN', len: '2:55', now: '0:20', pct: '11%', color: '#c9a7ff' }
+    ];
+  }
+  renderVals() {
+    const t = this.tracks();
+    const s = this.state;
+    const n = t.length;
+    return {
+      cur: t[s.i],
+      nextT: t[(s.i + 1) % n],
+      pos: (s.i + 1) + ' / ' + n,
+      recClass: s.playing ? 'rec' : 'rec off',
+      armPath: s.playing ? 'M88 30 L92 150 L58 196' : 'M88 30 L104 140 L104 186',
+      playLabel: s.playing ? '一時停止' : '再生',
+      playIcon: s.playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M8 5v14l11-7z',
+      toggle: () => this.setState({ playing: !s.playing }),
+      next: () => this.setState({ i: s.shuffle ? (s.i + 1 + Math.floor(Math.random() * (n - 1))) % n : (s.i + 1) % n }),
+      prev: () => this.setState({ i: (s.i - 1 + n) % n }),
+      shufOn: s.shuffle ? 'true' : 'false',
+      shufBg: s.shuffle ? 'rgba(255,255,255,0.1)' : 'transparent',
+      shufColor: s.shuffle ? t[s.i].color : '#a8a2ad',
+      toggleShuffle: () => this.setState({ shuffle: !s.shuffle }),
+      repOn: s.repeat ? 'true' : 'false',
+      repBg: s.repeat ? 'rgba(255,255,255,0.1)' : 'transparent',
+      repColor: s.repeat ? t[s.i].color : '#a8a2ad',
+      toggleRepeat: () => this.setState({ repeat: !s.repeat })
+    };
+  }
+}
+</script>
+</body>
+</html>

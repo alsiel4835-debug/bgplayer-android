@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>新案C 盤を指で回して早送り</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+.disc{transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion: reduce){.disc{transition:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 20px 22px 0; display: flex; justify-content: space-between; font-size: 13px; color: #A8A2AD"><span>いま再生中</span><span>盤を指で回すと早送り・巻き戻し</span></div>
+
+  <div style="position: relative; margin: 26px auto 0; width: 344px; height: 344px">
+    <div class="disc" style="position: absolute; inset: 0; border-radius: 50%; transform: rotate({{angle}}deg); background: repeating-radial-gradient(circle, #121114 0 2px, #1E1C22 2px 4px); box-shadow: 0 20px 44px rgba(0,0,0,0.55)">
+      <span style="position: absolute; left: 110px; top: 110px; width: 124px; height: 124px; border-radius: 50%; overflow: hidden; background: #F6C89A"><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: #FF8A5C"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: #1D8A8F"></span></span>
+      <span style="position: absolute; left: 50%; top: 10px; width: 4px; height: 26px; margin-left: -2px; border-radius: 2px; background: #FF4F2E"></span>
+    </div>
+    <span style="position: absolute; left: 166px; top: 166px; width: 12px; height: 12px; border-radius: 50%; background: #0D0C0F"></span>
+    <svg aria-hidden="true" width="344" height="344" viewBox="0 0 344 344" style="position: absolute; inset: 0; pointer-events: none">
+      <circle cx="172" cy="172" r="166" fill="none" stroke="#3A3640" stroke-width="4"></circle>
+      <circle cx="172" cy="172" r="166" fill="none" stroke="#FF4F2E" stroke-width="4" stroke-linecap="round" stroke-dasharray="1043" stroke-dashoffset="{{off}}" transform="rotate(-90 172 172)"></circle>
+    </svg>
+    <div style="position: absolute; right: -6px; top: 34px; background: #F2EFE9; color: #17161A; border-radius: 14px; padding: 6px 12px; font-size: 15px; font-weight: 900; box-shadow: 0 6px 16px rgba(0,0,0,0.4)">{{time}}</div>
+  </div>
+
+  <div style="padding: 26px 26px 0; text-align: center">
+    <div style="font-size: 24px; font-weight: 900">Gymnopédie No.1</div>
+    <div style="font-size: 14px; color: #A8A2AD; margin-top: 2px">サティ · 3:32</div>
+  </div>
+
+  <div style="display: flex; justify-content: center; gap: 12px; margin-top: 22px">
+    <button onClick="{{back}}" style="height: 52px; padding: 0 18px; border-radius: 26px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 14px; font-weight: 700">↺ 10秒もどす</button>
+    <button onClick="{{fwd}}" style="height: 52px; padding: 0 18px; border-radius: 26px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 14px; font-weight: 700">10秒すすめる ↻</button>
+  </div>
+  <p style="margin: 14px 28px 0; font-size: 12.5px; color: #A8A2AD; line-height: 1.6; text-align: center">実際のアプリでは、盤を時計回りになぞると早送り、反対回りで巻き戻し。指を離すと、その位置から再生します。（ここではボタンで試せます）</p>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; justify-content: space-around; align-items: center; padding: 0 30px 26px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg>
+    <span style="width: 76px; height: 76px; border-radius: 50%; background: #FF4F2E; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></span>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { pos: 74 }; }
+  renderVals() {
+    const total = 212;
+    const p = this.state.pos;
+    const f = p / total;
+    return {
+      angle: Math.round(p * 6),
+      off: (1043 * (1 - f)).toFixed(1),
+      time: Math.floor(p / 60) + ':' + String(p % 60).padStart(2, '0'),
+      back: () => this.setState({ pos: Math.max(0, p - 10) }),
+      fwd: () => this.setState({ pos: Math.min(total, p + 10) })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>改善A 並べ替え・索引・メニュー</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+.eq span{display:inline-block;width:3px;margin-right:2px;background:#FF4F2E;border-radius:1px;animation:eq 1s ease-in-out infinite alternate}
+.eq span:nth-child(2){animation-delay:.3s}.eq span:nth-child(3){animation-delay:.6s}
+@keyframes eq{from{height:4px}to{height:14px}}
+@media (prefers-reduced-motion: reduce){.eq span{animation:none;height:10px}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: flex-end; gap: 18px; padding: 18px 20px 10px">
+    <span style="font-size: 26px; font-weight: 900">曲</span>
+    <span style="font-size: 18px; font-weight: 700; color: #A8A2AD; padding-bottom: 3px">プレイリスト</span>
+    <span style="flex-grow: 1"></span>
+    <span style="font-size: 12px; color: #A8A2AD; border: 1px solid #3A3640; border-radius: 14px; padding: 4px 10px">12曲</span>
+  </div>
+  <div style="margin: 0 16px; height: 44px; border-radius: 14px; background: #24222A; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #A8A2AD; font-size: 14px">
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"></circle><path d="M15.5 15.5L20 20"></path></svg>曲名・アーティストで検索
+  </div>
+  <div style="display: flex; gap: 8px; padding: 12px 16px 6px; overflow: hidden">
+    <sc-for list="{{sorts}}" as="s" hint-placeholder-count="4">
+      <button onClick="{{s.pick}}" aria-pressed="{{s.on}}" style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid {{s.bd}}; background: {{s.bg}}; color: {{s.fg}}; font-size: 13px; font-weight: 700; white-space: nowrap">{{s.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1; min-height: 0; display: flex">
+    <div style="flex-grow: 1; min-width: 0; overflow: hidden; padding: 0 4px 0 10px">
+      <sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+        <div>
+          <sc-if value="{{r.head}}" hint-placeholder-val="{{ false }}">
+            <div style="font-size: 12px; font-weight: 900; color: #FF4F2E; padding: 8px 8px 2px">{{r.letter}}</div>
+          </sc-if>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 6px 4px 6px 8px; border-radius: 12px; background: {{r.bg}}">
+            <span style="position: relative; flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: {{r.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{r.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{r.sea}}"></span></span>
+            <span style="flex-grow: 1; min-width: 0">
+              <span style="display: flex; align-items: center; gap: 6px"><sc-if value="{{r.now}}" hint-placeholder-val="{{ false }}"><span class="eq" aria-label="再生中" role="img" style="display: inline-flex; align-items: flex-end; height: 14px"><span></span><span></span><span></span></span></sc-if><span style="font-size: 15px; font-weight: 700; color: {{r.tc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span></span>
+              <span style="display: block; font-size: 12px; color: #A8A2AD">{{r.artist}} · {{r.len}}{{r.extra}}</span>
+            </span>
+            <button onClick="{{r.menu}}" aria-label="{{r.menuLabel}}" style="width: 40px; height: 44px; border: 0; background: none; color: #A8A2AD; flex: none"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div aria-hidden="true" style="width: 22px; flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 10px 0 14px; font-size: 10px; font-weight: 700; color: #A8A2AD">
+      <span style="color: #FF4F2E">A</span><span>C</span><span>F</span><span>G</span><span>M</span><span>N</span><span>R</span><span>T</span><span>あ</span><span>か</span><span>さ</span><span>#</span>
+    </div>
+  </div>
+
+  <div style="margin: 6px 10px 6px; background: #24222A; border-radius: 16px; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px">
+    <span style="position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: #24324F"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: #F4EFDC"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: #3A5A8A"></span></span>
+    <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700">Nocturne Op.9 No.2</span><span style="font-size: 12px; color: #A8A2AD">ショパン</span></span>
+    <button aria-label="一時停止" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #FF4F2E; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></button>
+  </div>
+  <div style="height: 60px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #2F2B34">
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">再生中</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #FF4F2E; font-weight: 700">曲</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">タイマー</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">設定</span>
+  </div>
+
+  <sc-if value="{{sheet}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end">
+      <div style="width: 100%; background: #24222A; border-radius: 24px 24px 0 0; padding: 18px 16px 22px; box-sizing: border-box">
+        <div style="display: flex; align-items: center; gap: 14px; padding: 0 4px 14px; border-bottom: 1px solid #3A3640">
+          <span style="position: relative; flex: none; width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: {{pick.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{pick.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{pick.sea}}"></span></span>
+          <span><span style="display: block; font-size: 17px; font-weight: 900">{{pick.title}}</span><span style="font-size: 13px; color: #A8A2AD">{{pick.artist}} · {{pick.len}}</span></span>
+        </div>
+        <sc-for list="{{actions}}" as="a" hint-placeholder-count="5">
+          <button onClick="{{closeSheet}}" style="width: 100%; min-height: 52px; border: 0; background: none; color: #F2EFE9; display: flex; align-items: center; gap: 14px; padding: 0 8px; font-size: 15px; text-align: left">
+            <span style="width: 22px; text-align: center; color: #FF4F2E; font-weight: 900">{{a.icon}}</span>{{a.label}}
+          </button>
+        </sc-for>
+        <button onClick="{{closeSheet}}" style="width: 100%; height: 48px; margin-top: 6px; border: 1px solid #4A4650; border-radius: 24px; background: none; color: #F2EFE9; font-size: 15px">閉じる</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sort: 0, sheet: -1 }; }
+  data() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const T = [['Gymnopédie No.1','サティ','3:32',3],['Clair de Lune','ドビュッシー','5:02',9],['Nocturne Op.9 No.2','ショパン','4:30',14],['The Entertainer','ジョプリン','3:58',2],['Air on the G String','バッハ','5:12',6],['Für Elise','ベートーヴェン','2:55',4],['Gnossienne No.1','サティ','3:40',8],['Arabesque No.1','ドビュッシー','4:20',5],['Raindrop Prelude','ショパン','5:36',1],['Maple Leaf Rag','ジョプリン','3:10',7],['Canon in D','パッヘルベル','4:52',11],['Moonlight Sonata','ベートーヴェン','6:05',3]];
+    return T.map((t, i) => ({ i: i, title: t[0], artist: t[1], len: t[2], plays: t[3], sky: P[i % 6][0], sun: P[i % 6][1], sea: P[i % 6][2] }));
+  }
+  renderVals() {
+    const S = this.data();
+    const st = this.state;
+    const labels = ['追加順', '曲名', 'アーティスト', 'よく聴く'];
+    let list = S.slice();
+    if (st.sort === 0) list.reverse();
+    if (st.sort === 1) list.sort((a, b) => a.title.localeCompare(b.title));
+    if (st.sort === 2) list.sort((a, b) => a.artist.localeCompare(b.artist, 'ja'));
+    if (st.sort === 3) list.sort((a, b) => b.plays - a.plays);
+    let prev = '';
+    const rows = list.slice(0, 9).map((s) => {
+      const letter = st.sort === 1 ? s.title[0].toUpperCase() : (st.sort === 2 ? s.artist[0] : '');
+      const head = letter !== '' && letter !== prev;
+      prev = letter;
+      const now = s.i === 2;
+      return Object.assign({}, s, {
+        head: head, letter: letter, now: now,
+        bg: now ? '#24222A' : 'transparent', tc: now ? '#FF4F2E' : '#F2EFE9',
+        extra: st.sort === 3 ? ' · ' + s.plays + '回' : '',
+        menuLabel: s.title + 'のメニュー',
+        menu: () => this.setState({ sheet: s.i })
+      });
+    });
+    const pick = S[st.sheet >= 0 ? st.sheet : 0];
+    return {
+      sorts: labels.map((l, k) => ({
+        label: l, on: st.sort === k ? 'true' : 'false',
+        bg: st.sort === k ? '#FF4F2E' : 'transparent', fg: st.sort === k ? '#17161A' : '#F2EFE9', bd: st.sort === k ? '#FF4F2E' : '#4A4650',
+        pick: () => this.setState({ sort: k })
+      })),
+      rows: rows,
+      sheet: st.sheet >= 0,
+      pick: pick,
+      closeSheet: () => this.setState({ sheet: -1 }),
+      actions: [
+        { icon: '▶', label: '次に再生' },
+        { icon: '⤓', label: 'あとで再生（今の並びの最後へ）' },
+        { icon: '＋', label: 'プレイリストに追加' },
+        { icon: '♪', label: 'このアーティストの曲' },
+        { icon: 'ⓘ', label: '曲の情報（ファイル名・長さ・追加した日）' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

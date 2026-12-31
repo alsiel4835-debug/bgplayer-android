@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>シークバー</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=DotGothic16&family=Archivo:wdth,wght@112,800&family=Share+Tech+Mono&display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1200px; height: 820px; box-sizing: border-box; padding: 36px 40px; background: #f4f2ee; color: #1a1a1a; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: baseline; justify-content: space-between">
+    <h1 style="margin: 0; font-size: 34px; font-weight: 900">シークバー</h1>
+    <span style="font-size: 15px; color: #5f5a55">再生位置を表示・移動するバー（どれも「全体の4割ほど再生した」状態）</span>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">1 レコード</span>
+      <div style="height: 58px; border-radius: 12px; background: #17161a; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #a8a2ad; font-size: 12px">
+        <span>1:24</span>
+        <div style="flex-grow: 1; height: 6px; border-radius: 3px; background: #34303a; overflow: hidden"><div style="width: 40%; height: 100%; background: #ff4f2e"></div></div>
+        <span>3:32</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">2 カセット</span>
+      <div style="height: 58px; border-radius: 12px; background: #23484c; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #f4efe6; font-size: 13px; font-weight: 700">
+        <span style="display: flex; gap: 2px"><span style="background: #0f2224; border-radius: 3px; padding: 2px 5px">0</span><span style="background: #0f2224; border-radius: 3px; padding: 2px 5px">8</span><span style="background: #0f2224; border-radius: 3px; padding: 2px 5px">4</span></span>
+        <div style="flex-grow: 1; height: 14px; border-radius: 4px; background: #fffaf0; position: relative; overflow: hidden">
+          <div style="position: absolute; left: 0; top: 0; bottom: 0; width: 40%; background: #d9482b"></div>
+          <div style="position: absolute; inset: 0; background-image: linear-gradient(90deg, rgba(43,43,43,0.25) 1px, transparent 1px); background-size: 24px 100%"></div>
+        </div>
+        <span style="color: #b9d0c9">C-46</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">3 スイス</span>
+      <div style="height: 58px; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px #e2e2e2; padding: 0 24px; display: flex; align-items: center; gap: 16px; font-family: 'Archivo', sans-serif; font-weight: 800; font-size: 18px; color: #0d0d0d">
+        <span>2:21</span>
+        <div style="flex-grow: 1; display: flex; height: 14px"><div style="width: 40%; background: #e4002b"></div><div style="flex-grow: 1; background: #e5e5e5"></div></div>
+        <span style="color: #8a8a8a">4:30</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">4 ジャケット色</span>
+      <div style="height: 58px; border-radius: 12px; background: #136c74; padding: 0 16px; display: flex; align-items: center; overflow: hidden; position: relative">
+        <div aria-hidden="true" style="position: absolute; left: 60px; top: -60px; width: 220px; height: 160px; border-radius: 50%; background: #ff8a5c; filter: blur(40px); opacity: 0.7"></div>
+        <div style="position: relative; flex-grow: 1; height: 38px; border-radius: 19px; background: rgba(255,255,255,0.16); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.25); padding: 0 16px; display: flex; align-items: center; gap: 14px; color: #ffffff; font-size: 12px">
+          <span>2:41</span>
+          <div style="flex-grow: 1; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.3)"><div style="width: 40%; height: 100%; border-radius: 3px; background: #ffffff"></div></div>
+          <span>4:20</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">5 シティポップ</span>
+      <div style="height: 58px; border-radius: 12px; background: #ffe6d8; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #6b5a8f; font-size: 13px">
+        <span>1:46</span>
+        <div style="flex-grow: 1; height: 10px; border-radius: 5px; background: #ffc9b5; position: relative">
+          <div style="width: 40%; height: 100%; border-radius: 5px; background: #ff5d8f"></div>
+          <div style="position: absolute; left: calc(40% - 11px); top: -6px; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 3px 0 #ff5d8f"></div>
+        </div>
+        <span>3:58</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">6 ドット絵</span>
+      <div style="height: 58px; border-radius: 12px; background: #1b1c3a; padding: 0 24px; display: flex; align-items: center; gap: 12px; color: #f4f1de; font-family: 'DotGothic16', monospace; font-size: 14px">
+        <span style="color: #f2c94c">TIME</span>
+        <div style="flex-grow: 1; height: 14px; border: 2px solid #f4f1de; padding: 2px; display: flex; gap: 2px">
+          <span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #f2c94c"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span>
+        </div>
+        <span>1:48</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">7 ジン</span>
+      <div style="height: 58px; border-radius: 12px; background: #f1ede3; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #151515; font-size: 13px">
+        <span>2:44</span>
+        <div style="flex-grow: 1; position: relative; height: 16px">
+          <svg aria-hidden="true" viewBox="0 0 800 16" preserveAspectRatio="none" style="width: 100%; height: 16px; display: block"><path d="M2 8 C80 2 160 14 240 8 C280 5 300 11 320 8" stroke="#151515" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M320 8 C440 3 620 13 798 8" stroke="#151515" stroke-width="2" stroke-dasharray="5 7" fill="none" stroke-linecap="round"/></svg>
+          <span style="position: absolute; left: calc(40% - 7px); top: 1px; width: 14px; height: 14px; border-radius: 50%; background: #e23d28"></span>
+        </div>
+        <span>4:52</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">8 オシロ</span>
+      <div style="height: 58px; border-radius: 12px; background: #0a120d; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #7dffa8; font-family: 'Share Tech Mono', monospace; font-size: 13px">
+        <span>T 02:07</span>
+        <div style="flex-grow: 1; height: 22px; position: relative; background-image: linear-gradient(90deg, #2c5a3e 1px, transparent 1px); background-size: 10% 100%">
+          <div style="position: absolute; left: 0; right: 0; top: 10px; height: 2px; background: #1f3a2a"></div>
+          <div style="position: absolute; left: 0; top: 10px; width: 40%; height: 2px; background: #7dffa8; box-shadow: 0 0 8px #7dffa8"></div>
+          <div style="position: absolute; left: 40%; top: 0; width: 2px; height: 22px; background: #7dffa8"></div>
+        </div>
+        <span>05:12</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">9 夜の湖</span>
+      <div style="height: 58px; border-radius: 12px; background: #15303f; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #a9c3cf; font-size: 12px">
+        <span>1:02</span>
+        <div style="flex-grow: 1; height: 2px; background: rgba(238,243,245,0.2); position: relative">
+          <div style="width: 40%; height: 2px; background: #f4efdc"></div>
+          <div style="position: absolute; left: calc(40% - 5px); top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #f4efdc; box-shadow: 0 0 10px #f4efdc"></div>
+        </div>
+        <span>2:35</span>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; align-items: center">
+      <span style="font-size: 15px; font-weight: 700">10 ポスター</span>
+      <div style="height: 58px; border-radius: 12px; background: #111111; padding: 0 24px; display: flex; align-items: center; gap: 16px; color: #9b9b9b; font-size: 12px">
+        <span>2:12</span>
+        <div style="flex-grow: 1; height: 4px; background: #2e2e2e"><div style="width: 40%; height: 4px; background: #ff7a1a"></div></div>
+        <span>3:10</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

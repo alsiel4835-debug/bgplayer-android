@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>新案D ジャケットから出し入れ</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+.slide{transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.spin{animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.slide{transition:none}.spin{animation:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: linear-gradient(#0C4A54, #17161A 75%); color: #FFFFFF; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="padding: 20px 22px 0; font-size: 13px; color: #CFE3E5">{{status}}</div>
+
+  <div style="position: relative; height: 330px; margin-top: 40px">
+    <div class="slide" style="position: absolute; left: 44px; top: 20px; width: 228px; height: 228px; transform: translateX({{dx}}px)">
+      <div class="spin" style="animation-play-state: {{spinState}}; width: 228px; height: 228px; border-radius: 50%; background: repeating-radial-gradient(circle, #121114 0 2px, #1E1C22 2px 4px); position: relative; box-shadow: 0 14px 30px rgba(0,0,0,0.5)">
+        <span style="position: absolute; left: 72px; top: 72px; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; background: #F6C89A"><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: #FF8A5C"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: #1D8A8F"></span></span>
+        <span style="position: absolute; left: 109px; top: 109px; width: 10px; height: 10px; border-radius: 50%; background: #0D0C0F"></span>
+      </div>
+    </div>
+    <div style="position: absolute; left: 30px; top: 0; width: 268px; height: 268px; border-radius: 6px; overflow: hidden; background: #F6C89A; box-shadow: 6px 14px 30px rgba(0,0,0,0.45)">
+      <span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: #FF8A5C"></span>
+      <span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: #1D8A8F"></span>
+      <span style="position: absolute; right: 0; top: 0; bottom: 0; width: 6px; background: linear-gradient(90deg, rgba(0,0,0,0), rgba(0,0,0,0.25))"></span>
+    </div>
+  </div>
+
+  <div style="padding: 6px 28px 0">
+    <div style="font-size: 26px; font-weight: 900">Gymnopédie No.1</div>
+    <div style="font-size: 15px; color: #CFE3E5; margin-top: 2px">サティ</div>
+  </div>
+  <div style="padding: 18px 28px 0">
+    <div style="height: 6px; border-radius: 3px; background: rgba(255,255,255,0.25)"><div style="width: 30%; height: 6px; border-radius: 3px; background: #FFFFFF"></div></div>
+    <div style="display: flex; justify-content: space-between; font-size: 12px; color: #CFE3E5; margin-top: 6px"><span>1:04</span><span>3:32</span></div>
+  </div>
+  <div style="display: flex; justify-content: space-around; align-items: center; padding: 14px 36px 0">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg>
+    <button onClick="{{toggle}}" aria-label="{{playLabel}}" style="width: 80px; height: 80px; border-radius: 50%; border: 0; background: #FFFFFF; color: #0C4A54; display: grid; place-items: center">
+      <sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></sc-if>
+      <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg></sc-if>
+    </button>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+  </div>
+  <p style="margin: 20px 30px 0; font-size: 12.5px; color: #CFE3E5; line-height: 1.6; text-align: center">再生するとレコードがジャケットからすっと出て回り、止めると中に戻ります。曲が変わるときは、いったん戻ってから次のレコードが出てきます。</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { playing: true }; }
+  renderVals() {
+    const p = this.state.playing;
+    return {
+      playing: p, paused: !p,
+      dx: p ? 118 : 8,
+      spinState: p ? 'running' : 'paused',
+      status: p ? 'いま再生中' : '一時停止中',
+      playLabel: p ? '一時停止' : '再生',
+      toggle: () => this.setState({ playing: !p })
+    };
+  }
+}
+</script>
+</body>
+</html>

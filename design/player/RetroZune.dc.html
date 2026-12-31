@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>名機5 文字が主役（Zune）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes rspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #000000; color: #FFFFFF; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+
+  <div style="display: flex; gap: 22px; white-space: nowrap; margin-right: -60px">
+    <sc-for list="{{pivots}}" as="p" hint-placeholder-count="4">
+      <button onClick="{{p.go}}" style="border: 0; background: none; padding: 0; color: {{p.c}}; font-size: 34px; font-weight: {{p.w}}; letter-spacing: -1px">{{p.label}}</button>
+    </sc-for>
+  </div>
+  <div style="font-size: 13px; color: #E6007E; font-weight: 700; margin-top: 30px; letter-spacing: 1px">いま再生中 · {{no}}</div>
+  <div style="font-size: 118px; font-weight: 900; line-height: 0.86; letter-spacing: -6px; margin-left: -8px; white-space: nowrap; color: rgba(255,255,255,0.13)">{{artistShort}}</div>
+  <div style="font-size: 32px; font-weight: 900; line-height: 1.15; margin-top: -26px">{{title}}</div>
+  <div style="font-size: 15px; color: #9A9A9A; margin-top: 4px">{{artist}}</div>
+  <div style="margin-top: 34px; display: flex; align-items: baseline; gap: 10px">
+    <span style="font-size: 104px; font-weight: 400; line-height: 0.9; letter-spacing: -4px">{{remTxt}}</span>
+  </div>
+  <div style="font-size: 15px; color: #E6007E; font-weight: 700; margin-top: 8px">{{phaseTxt}}</div>
+  <div style="height: 2px; background: #333333; margin-top: 18px"><div style="width: {{pct}}%; height: 2px; background: #E6007E"></div></div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; gap: 26px; align-items: baseline">
+    <button onClick="{{prev}}" style="border: 0; background: none; padding: 0; color: #9A9A9A; font-size: 22px; font-weight: 700">前</button>
+    <button onClick="{{toggle}}" style="border: 0; background: none; padding: 0; color: #FFFFFF; font-size: 40px; font-weight: 900; letter-spacing: -1px">{{toggleTxt}}</button>
+    <button onClick="{{next}}" style="border: 0; background: none; padding: 0; color: #9A9A9A; font-size: 22px; font-weight: 700">次</button>
+  </div>
+  <div style="font-size: 12px; color: #6A6A6A; margin-top: 12px; line-height: 1.5">ボタンも絵もほぼなし。大きさの違う文字だけで「何が大事か」を見せる。<br>上の見出しは横にすべらせて切り替え、はみ出しも気にしない</div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #333333; border-radius: 14px">
+    <span style="font-size: 12px; color: #6A6A6A; margin-right: auto">試す</span>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #333333; background: none; color: inherit; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #333333; background: none; color: inherit; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true, ci: 1, col: 0, vol: 6, pv: 0 }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const S = [['Gymnopédie No.1','エリック・サティ',212],['Clair de Lune','クロード・ドビュッシー',302],['Nocturne Op.9 No.2','フレデリック・ショパン',270],['The Entertainer','スコット・ジョプリン',238],['Für Elise','ベートーヴェン',175]];
+    const st = this.state, t = st.t, playing = st.playing, ci = st.ci;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const rem = Math.max(0, 1500 * (1 - t));
+    const cs = S[ci], cp = P[ci];
+    const songPct = 42;
+    const base = {
+      t: t, playing: playing, deg: Math.round(t * 360), remDeg: Math.round((1 - t) * 360), pct: Math.round(t * 100), remPct: Math.round((1 - t) * 100),
+      remTxt: fmt(rem), mm: String(Math.floor(rem / 60)).padStart(2, '0'), ss: String(Math.round(rem) % 60).padStart(2, '0'),
+      title: cs[0], artist: cs[1], len: fmt(cs[2]), pos: fmt(cs[2] * songPct / 100), songPct: songPct, no: String(ci + 1).padStart(2, '0'),
+      sky: cp[0], sun: cp[1], sea: cp[2],
+      play: playing ? 'running' : 'paused',
+      stateTxt: playing ? '作業中 · 曲も再生中' : '一時停止中（タイマーも曲も）',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      stop: () => this.setState({ playing: false }),
+      start: () => this.setState({ playing: true }),
+      next: () => this.setState({ ci: (ci + 1) % S.length }),
+      prev: () => this.setState({ ci: (ci + S.length - 1) % S.length }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 }),
+      volUp: () => this.setState({ vol: Math.min(10, st.vol + 1) }),
+      volDown: () => this.setState({ vol: Math.max(0, st.vol - 1) }),
+      vol: st.vol, volPct: st.vol * 10
+    };
+    const PV = ['再生中', '曲', 'タイマー', '設定'];
+    return Object.assign(base, {
+      pivots: PV.map((x, i) => ({ label: x, c: i === st.pv ? '#FFFFFF' : '#5A5A5A', w: i === st.pv ? 900 : 400, go: () => this.setState({ pv: i }) })),
+      artistShort: base.artist.split('・').pop(),
+      phaseTxt: playing ? '作業 2 / 4 · 休憩まで' : '一時停止中',
+      toggleTxt: playing ? 'とめる' : 'はじめる'
+    });
+  }
+}
+</script>
+</body>
+</html>

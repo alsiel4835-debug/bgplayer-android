@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>融合4 曲でできた時計</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes fspin{to{transform:rotate(360deg)}}
+@keyframes feq{0%,100%{transform:scaleY(0.35)}50%{transform:scaleY(1)}}
+@keyframes fwave{to{transform:translateX(-80px)}}
+@keyframes fpan{0%{background-position:0% 0%}50%{background-position:100% 30%}100%{background-position:0% 0%}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: #3A1F1A; color: #FF8A70">作業 2 / 4</span>
+    <span style="font-size: 12px; color: #A8A2AD">1周＝25分、色の区切り＝曲</span>
+  </div>
+  <div style="position: relative; width: 320px; height: 320px; margin: 20px auto 0">
+    <span style="position: absolute; inset: 0; border-radius: 50%; background: {{face}}"></span>
+    <span style="position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(14,13,18,0.72) 0deg {{deg}}deg, transparent {{deg}}deg 360deg)"></span>
+    <span style="position: absolute; inset: 58px; border-radius: 50%; background: #17161A; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <span style="font-size: 12px; color: #A8A2AD">休憩まで</span>
+      <span style="font-size: 50px; font-weight: 900; line-height: 1.1">{{remTxt}}</span>
+      <span style="font-size: 13px; font-weight: 700; color: {{sun}}; margin-top: 4px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">♪ {{title}}</span>
+    </span>
+    <span style="position: absolute; left: 159px; top: -6px; width: 3px; height: 72px; border-radius: 2px; background: #F2EFE9; transform-origin: 1px 166px; transform: rotate({{deg}}deg)"></span>
+    <span style="position: absolute; left: 154px; top: -10px; width: 12px; height: 12px; border-radius: 50%; background: #F2EFE9; transform-origin: 6px 170px; transform: rotate({{deg}}deg)"></span>
+  </div>
+  <div style="margin-top: 20px; background: #1F1D23; border-radius: 16px; padding: 6px 8px">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 9px; background: {{r.bg}}">
+        <span style="width: 10px; height: 10px; border-radius: 3px; background: {{r.c}}; opacity: {{r.op}}"></span>
+        <span style="width: 36px; font-size: 12px; color: #A8A2AD">{{r.at}}</span>
+        <span style="flex-grow: 1; min-width: 0; font-size: 13px; font-weight: 700; color: {{r.tc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 12px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg>
+    <button onClick="{{toggle}}" aria-label="再生・一時停止" style="width: 64px; height: 64px; border-radius: 50%; border: 0; background: #F2EFE9; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="{{playIcon}}"></path></svg></button>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #4A4650; border-radius: 14px">
+    <span style="font-size: 12px; color: #A8A2AD; margin-right: auto">試す</span>
+    <button onClick="{{toggle}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">{{playLabel}}</button>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const SONGS = [['Gymnopédie No.1','サティ',212,0],['Clair de Lune','ドビュッシー',302,1],['Nocturne Op.9 No.2','ショパン',270,2],['The Entertainer','ジョプリン',238,3],['Arabesque No.1','ドビュッシー',260,0],['Für Elise','ベートーヴェン',218,5]];
+    const t = this.state.t, playing = this.state.playing;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const el = t * 1500, rem = 1500 - el;
+    let acc = 0, ci = 0, inSong = 0;
+    SONGS.forEach((s, i) => { if (el >= acc && el < acc + s[2]) { ci = i; inSong = el - acc; } acc += s[2]; });
+    if (t >= 1) { ci = SONGS.length - 1; inSong = SONGS[ci][2]; }
+    const cs = SONGS[ci], cp = P[cs[3]];
+    const base = {
+      t: t, playing: playing, done: t >= 1,
+      remTxt: t >= 1 ? '0:00' : fmt(rem), remMin: Math.ceil(rem / 60),
+      deg: Math.round(t * 360), pct: Math.round(t * 100),
+      title: cs[0], artist: cs[1], sky: cp[0], sun: cp[1], sea: cp[2],
+      songPos: fmt(inSong), songLen: fmt(cs[2]), songPct: Math.round(inSong / cs[2] * 100),
+      play: playing ? 'running' : 'paused',
+      playLabel: playing ? '音楽 ❚❚' : '音楽 ▶',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 })
+    };
+    const fmt2 = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const tot = SONGS.reduce((a, s) => a + s[2], 0);
+    let a = 0; const stops = [], rows = [];
+    SONGS.forEach((s, i) => {
+      const d0 = a / tot * 360, d1 = (a + s[2]) / tot * 360;
+      stops.push(P[s[3]][1] + ' ' + (d0 + 0.8).toFixed(1) + 'deg ' + (d1 - 0.8).toFixed(1) + 'deg', '#17161A ' + (d1 - 0.8).toFixed(1) + 'deg ' + d1.toFixed(1) + 'deg');
+      rows.push({ at: fmt2(a), title: s[0], c: P[s[3]][1], op: i < ci ? 0.4 : 1, tc: i === ci ? P[s[3]][1] : (i < ci ? '#8E8894' : '#F2EFE9'), bg: i === ci ? '#2C2930' : 'transparent' });
+      a += s[2];
+    });
+    return Object.assign(base, { face: 'conic-gradient(' + stops.join(', ') + ')', rows: rows });
+  }
+}
+</script>
+</body>
+</html>

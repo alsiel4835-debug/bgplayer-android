@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案D 作業と休憩で画面ごと変わる</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: {{bg}}; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden; transition: background 0.6s">
+  <div style="display: flex; background: rgba(255,255,255,0.08); border-radius: 22px; padding: 4px">
+    <button onClick="{{toWork}}" aria-pressed="{{isWork}}" style="flex: 1; height: 36px; border: 0; border-radius: 18px; background: {{wBg}}; color: {{wFg}}; font-size: 13px; font-weight: 700">作業中の画面</button>
+    <button onClick="{{toBreak}}" aria-pressed="{{isBreak}}" style="flex: 1; height: 36px; border: 0; border-radius: 18px; background: {{bBg}}; color: {{bFg}}; font-size: 13px; font-weight: 700">休憩中の画面</button>
+  </div>
+
+  <sc-if value="{{isWork}}" hint-placeholder-val="{{ true }}">
+    <div style="flex-grow: 1; display: flex; flex-direction: column">
+      <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; justify-content: center">
+        <span style="font-size: 13px; color: #8E8894; letter-spacing: 2px">作業 2 / 4</span>
+        <span style="font-size: 104px; font-weight: 400; line-height: 1.1; color: #E9E5DF; font-variant-numeric: tabular-nums">18:42</span>
+        <div style="width: 220px; height: 3px; border-radius: 2px; background: #2A2930; margin-top: 10px"><div style="width: 25%; height: 3px; border-radius: 2px; background: #FF4F2E"></div></div>
+        <span style="font-size: 13px; color: #8E8894; margin-top: 26px">タップで一時停止</span>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: #18171C">
+        <span style="position: relative; flex: none; width: 48px; height: 48px; border-radius: 10px; overflow: hidden; background: #F6C89A; filter: saturate(0.25) brightness(0.8)"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: #FF8A5C"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: #1D8A8F"></span></span>
+        <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700; color: #CFC9D3">Gymnopédie No.1</span><span style="font-size: 12px; color: #8E8894">集中用 · 音量 40%</span></span>
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#8E8894"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+      </div>
+      <div style="font-size: 12px; color: #8E8894; text-align: center; margin-top: 14px; line-height: 1.6">作業中は色も動きも最小限。ジャケットも色を抑えて、<br>目に入るのは時間だけ</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isBreak}}" hint-placeholder-val="{{ false }}">
+    <div style="flex-grow: 1; display: flex; flex-direction: column; align-items: center">
+      <span style="position: relative; width: 270px; height: 270px; border-radius: 22px; overflow: hidden; background: #FDE2E4; margin-top: 34px; box-shadow: 0 24px 50px rgba(0,0,0,0.45)"><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: #E5577A"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: #8F6BB5"></span></span>
+      <span style="font-size: 26px; font-weight: 900; margin-top: 26px">Für Elise</span>
+      <span style="font-size: 14px; color: #EADFF2; margin-top: 2px">ベートーヴェン · 休憩用 · 音量 80%</span>
+      <div style="display: flex; align-items: center; gap: 30px; margin-top: 22px">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg>
+        <span style="width: 68px; height: 68px; border-radius: 50%; background: #F2EFE9; color: #3A2A55; display: grid; place-items: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></span>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+      </div>
+      <div style="flex-grow: 1"></div>
+      <span style="font-size: 14px; font-weight: 700; padding: 8px 16px; border-radius: 18px; background: rgba(255,255,255,0.16)">休憩 あと 4:12</span>
+      <div style="width: 100%; box-sizing: border-box; margin-top: 14px; padding: 14px; border-radius: 16px; background: rgba(0,0,0,0.22); font-size: 13px; line-height: 1.6; text-align: center">画面から目を離して、遠くを見よう<br>立って伸びをするのもおすすめ</div>
+      <div style="font-size: 12px; color: #EADFF2; text-align: center; margin-top: 12px">休憩中は音楽が主役。色も大きさも元に戻る</div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { work: true }; }
+  renderVals() {
+    const w = this.state.work;
+    return {
+      isWork: w, isBreak: !w,
+      bg: w ? '#0E0E11' : 'linear-gradient(180deg, #8F6BB5 0%, #4A3670 55%, #241A38 100%)',
+      wBg: w ? '#F2EFE9' : 'transparent', wFg: w ? '#17161A' : '#F2EFE9',
+      bBg: !w ? '#F2EFE9' : 'transparent', bFg: !w ? '#3A2A55' : '#CFC9D3',
+      toWork: () => this.setState({ work: true }),
+      toBreak: () => this.setState({ work: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

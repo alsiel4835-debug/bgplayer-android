@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>レコード 曲リスト（小）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+.root{width:100vw;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden}
+.list{flex-grow:1;min-height:0;overflow-y:auto}
+</style>
+</helmet>
+<div class="root" style="background: #17161a; color: #f2efe9; font-family: 'Zen Kaku Gothic New', sans-serif">
+  <div style="padding: 22px 20px 10px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h1 style="margin: 0; font-size: 28px; font-weight: 900">曲</h1>
+      <span style="font-size: 13px; color: #a8a2ad">12曲 · Musicフォルダ</span>
+    </div>
+    <label style="display: flex; align-items: center; gap: 10px; height: 44px; border-radius: 22px; background: #24222a; padding: 0 16px; color: #a8a2ad; font-size: 14px">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input aria-label="曲を検索" placeholder="曲名・作曲家で検索" style="flex-grow: 1; min-width: 0; border: 0; background: none; color: #f2efe9; font: inherit; font-size: 16px; outline-offset: 4px">
+    </label>
+    <div style="display: flex; gap: 8px; font-size: 13px">
+      <span style="padding: 6px 14px; border-radius: 999px; background: #f2efe9; color: #17161a; font-weight: 700">すべて</span>
+      <span style="padding: 6px 14px; border-radius: 999px; background: #24222a">お気に入り</span>
+      <span style="padding: 6px 14px; border-radius: 999px; background: #24222a">最近追加</span>
+    </div>
+  </div>
+
+  <div class="list" style="padding: 0 12px">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+      <button onClick="{{r.pick}}" style="width: 100%; border: 0; background: {{r.bg}}; color: #f2efe9; display: flex; align-items: center; gap: 12px; padding: 9px 8px; border-radius: 12px; text-align: left; min-height: 56px">
+        <span style="width: 40px; height: 40px; flex: none; border-radius: 50%; background: repeating-radial-gradient(circle, #101012 0 1px, #2a2730 1px 2px); box-shadow: inset 0 0 0 13px #17161a, inset 0 0 0 16px {{r.color}}"></span>
+        <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-weight: 700; color: {{r.tc}}; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{r.title}}</span><span style="font-size: 12px; color: #a8a2ad">{{r.artist}}</span></span>
+        <span style="font-size: 13px; color: #a8a2ad; flex: none">{{r.len}}</span>
+      </button>
+    </sc-for>
+  </div>
+
+  <div style="padding: 8px 12px 0">
+    <div style="height: 64px; border-radius: 16px; background: #24222a; display: flex; align-items: center; gap: 12px; padding: 0 8px 0 10px; position: relative; overflow: hidden">
+      <span style="width: 44px; height: 44px; flex: none; border-radius: 50%; background: repeating-radial-gradient(circle, #101012 0 1px, #2a2730 1px 2px); box-shadow: inset 0 0 0 14px #24222a, inset 0 0 0 17px {{cur.color}}"></span>
+      <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{cur.title}}</span><span style="font-size: 12px; color: #a8a2ad">{{cur.artist}}</span></span>
+      <button onClick="{{toggle}}" aria-label="{{playLabel}}" style="width: 46px; height: 46px; flex: none; border: 0; border-radius: 50%; background: {{cur.color}}; color: #17161a; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="{{playIcon}}"/></svg></button>
+      <button onClick="{{next}}" aria-label="次の曲" style="width: 44px; height: 44px; flex: none; border: 0; background: none; color: #f2efe9; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <span style="position: absolute; left: 0; bottom: 0; width: {{cur.pct}}; height: 3px; background: {{cur.color}}"></span>
+    </div>
+  </div>
+
+  <div style="height: 64px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+      <button onClick="{{t.pick}}" aria-pressed="{{t.on}}" style="border: 0; background: none; color: {{t.c}}; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: {{t.w}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{t.p}}"/></svg>{{t.l}}</button>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":360,"height":640}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { i: 0, playing: true, tab: 1 };
+  }
+  renderVals() {
+    const t = [
+      { title: 'Gymnopédie No.1', artist: 'エリック・サティ', len: '3:32', pct: '40%', color: '#ff4f2e' },
+      { title: 'Clair de Lune', artist: 'クロード・ドビュッシー', len: '5:02', pct: '14%', color: '#f2c14e' },
+      { title: 'Nocturne Op.9 No.2', artist: 'フレデリック・ショパン', len: '4:30', pct: '52%', color: '#8fa8ff' },
+      { title: 'The Entertainer', artist: 'スコット・ジョプリン', len: '3:58', pct: '45%', color: '#7cc6a4' },
+      { title: 'Air on the G String', artist: 'J.S.バッハ', len: '5:12', pct: '58%', color: '#e78fb3' },
+      { title: 'Für Elise', artist: 'ベートーヴェン', len: '2:55', pct: '11%', color: '#c9a7ff' },
+      { title: 'Gnossienne No.1', artist: 'エリック・サティ', len: '3:40', pct: '30%', color: '#ff7a59' },
+      { title: 'Arabesque No.1', artist: 'クロード・ドビュッシー', len: '4:20', pct: '20%', color: '#ffd166' },
+      { title: 'Raindrop Prelude', artist: 'フレデリック・ショパン', len: '5:36', pct: '35%', color: '#9bb4ff' },
+      { title: 'Maple Leaf Rag', artist: 'スコット・ジョプリン', len: '3:10', pct: '70%', color: '#86d4b0' },
+      { title: 'Canon in D', artist: 'ヨハン・パッヘルベル', len: '4:52', pct: '25%', color: '#f4a261' },
+      { title: 'Moonlight Sonata', artist: 'ベートーヴェン', len: '6:05', pct: '15%', color: '#b9a6ff' }
+    ];
+    const s = this.state;
+    const tabsBase = [
+      { l: '再生中', p: 'M9 18V6l10-2v12M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3zM19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3z' },
+      { l: '曲', p: 'M4 6h16M4 12h16M4 18h10' },
+      { l: 'アルバム', p: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z' },
+      { l: '設定', p: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5L7 17M17 17l1.5 1.5M5.5 5.5L7 7' }
+    ];
+    return {
+      cur: t[s.i],
+      rows: t.map((x, k) => Object.assign({}, x, {
+        bg: k === s.i ? '#24222a' : 'transparent',
+        tc: k === s.i ? x.color : '#f2efe9',
+        pick: () => this.setState({ i: k, playing: true })
+      })),
+      tabs: tabsBase.map((b, k) => Object.assign({}, b, {
+        on: k === s.tab ? 'true' : 'false',
+        c: k === s.tab ? t[s.i].color : '#8a848f',
+        w: k === s.tab ? 700 : 500,
+        pick: () => this.setState({ tab: k })
+      })),
+      playLabel: s.playing ? '一時停止' : '再生',
+      playIcon: s.playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M8 5v14l11-7z',
+      toggle: () => this.setState({ playing: !s.playing }),
+      next: () => this.setState({ i: (s.i + 1) % t.length })
+    };
+  }
+}
+</script>
+</body>
+</html>

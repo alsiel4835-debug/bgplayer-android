@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>新案D ジャケット棚</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; align-items: flex-end; gap: 18px; padding: 18px 20px 10px">
+    <span style="font-size: 26px; font-weight: 900">曲</span>
+    <span style="font-size: 18px; font-weight: 700; color: #A8A2AD; padding-bottom: 3px">プレイリスト</span>
+    <span style="flex-grow: 1"></span>
+    <div role="group" aria-label="表示の切り替え" style="display: flex; background: #24222A; border-radius: 12px; padding: 3px">
+      <button onClick="{{toGrid}}" aria-pressed="{{gridOn}}" aria-label="ジャケットで表示" style="width: 40px; height: 36px; border: 0; border-radius: 9px; background: {{gBg}}; color: {{gFg}}; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></button>
+      <button onClick="{{toList}}" aria-pressed="{{listOn}}" aria-label="一覧で表示" style="width: 40px; height: 36px; border: 0; border-radius: 9px; background: {{lBg}}; color: {{lFg}}; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1; min-height: 0; overflow: hidden; padding: 4px 16px 0">
+    <sc-if value="{{grid}}" hint-placeholder-val="{{ true }}">
+      <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px">
+        <sc-for list="{{items}}" as="r" hint-placeholder-count="12">
+          <button onClick="{{r.play}}" style="border: 0; background: none; color: #F2EFE9; padding: 0; text-align: left; min-width: 0">
+            <span style="position: relative; display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: {{r.sky}}; box-shadow: {{r.glow}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{r.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{r.sea}}"></span>
+              <sc-if value="{{r.now}}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: 0; background: rgba(23,22,26,0.45); display: grid; place-items: center"><span style="width: 40px; height: 40px; border-radius: 50%; background: #FF4F2E; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></span></span></sc-if>
+            </span>
+            <span style="display: block; font-size: 12.5px; font-weight: 700; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{r.tc}}">{{r.title}}</span>
+            <span style="display: block; font-size: 11px; color: #A8A2AD; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.artist}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+    <sc-if value="{{list}}" hint-placeholder-val="{{ false }}">
+      <div>
+        <sc-for list="{{items}}" as="r" hint-placeholder-count="9">
+          <button onClick="{{r.play}}" style="width: 100%; border: 0; background: {{r.bg}}; color: #F2EFE9; display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 12px; text-align: left; min-height: 58px">
+            <span style="position: relative; flex: none; width: 44px; height: 44px; border-radius: 8px; overflow: hidden; background: {{r.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{r.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{r.sea}}"></span></span>
+            <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 700; color: {{r.tc}}">{{r.title}}</span><span style="font-size: 12px; color: #A8A2AD">{{r.artist}}</span></span>
+            <span style="font-size: 13px; color: #A8A2AD">{{r.len}}</span>
+          </button>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="margin: 6px 10px 6px; background: #24222A; border-radius: 16px; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px">
+    <span style="position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: {{cur.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{cur.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{cur.sea}}"></span></span>
+    <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{cur.title}}</span><span style="font-size: 12px; color: #A8A2AD">{{cur.artist}}</span></span>
+    <button aria-label="一時停止" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #FF4F2E; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></button>
+  </div>
+  <div style="height: 60px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid #2F2B34">
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">再生中</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #FF4F2E; font-weight: 700">曲</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">タイマー</span>
+    <span style="display: grid; place-items: center; font-size: 11px; color: #8A848F">設定</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { cur: 2, grid: true }; }
+  data() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const T = [['Gymnopédie No.1','サティ','3:32'],['Clair de Lune','ドビュッシー','5:02'],['Nocturne Op.9 No.2','ショパン','4:30'],['The Entertainer','ジョプリン','3:58'],['Air on the G String','バッハ','5:12'],['Für Elise','ベートーヴェン','2:55'],['Gnossienne No.1','サティ','3:40'],['Arabesque No.1','ドビュッシー','4:20'],['Raindrop Prelude','ショパン','5:36'],['Maple Leaf Rag','ジョプリン','3:10'],['Canon in D','パッヘルベル','4:52'],['Moonlight Sonata','ベートーヴェン','6:05']];
+    return T.map((t, i) => ({ i: i, title: t[0], artist: t[1], len: t[2], sky: P[i % 6][0], sun: P[i % 6][1], sea: P[i % 6][2] }));
+  }
+  renderVals() {
+    const S = this.data();
+    const st = this.state;
+    return {
+      grid: st.grid, list: !st.grid,
+      gridOn: st.grid ? 'true' : 'false', listOn: st.grid ? 'false' : 'true',
+      gBg: st.grid ? '#FF4F2E' : 'transparent', gFg: st.grid ? '#17161A' : '#A8A2AD',
+      lBg: st.grid ? 'transparent' : '#FF4F2E', lFg: st.grid ? '#A8A2AD' : '#17161A',
+      toGrid: () => this.setState({ grid: true }),
+      toList: () => this.setState({ grid: false }),
+      items: S.map((s) => Object.assign({}, s, {
+        now: s.i === st.cur,
+        tc: s.i === st.cur ? '#FF4F2E' : '#F2EFE9',
+        bg: s.i === st.cur ? '#24222A' : 'transparent',
+        glow: s.i === st.cur ? '0 0 0 2px #FF4F2E' : 'none',
+        play: () => this.setState({ cur: s.i })
+      })),
+      cur: S[st.cur]
+    };
+  }
+}
+</script>
+</body>
+</html>

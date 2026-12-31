@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>融合2 レコードの二重リング</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes fspin{to{transform:rotate(360deg)}}
+@keyframes feq{0%,100%{transform:scaleY(0.35)}50%{transform:scaleY(1)}}
+@keyframes fwave{to{transform:translateX(-80px)}}
+@keyframes fpan{0%{background-position:0% 0%}50%{background-position:100% 30%}100%{background-position:0% 0%}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: #3A1F1A; color: #FF8A70">作業 2 / 4</span>
+    <span style="font-size: 12px; color: #A8A2AD">外の輪＝タイマー / 点＝曲</span>
+  </div>
+  <div style="position: relative; width: 330px; height: 330px; margin: 22px auto 0">
+    <span style="position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#2A2830 0deg {{deg}}deg, #FF4F2E {{deg}}deg 360deg)"></span>
+    <span style="position: absolute; inset: 10px; border-radius: 50%; background: #17161A"></span>
+    <span style="position: absolute; inset: 22px; border-radius: 50%; background: repeating-radial-gradient(circle, #1B1A1F 0 2px, #26252B 2px 4px); box-shadow: 0 14px 30px rgba(0,0,0,0.5)"></span>
+    <span style="position: absolute; left: 95px; top: 95px; width: 140px; height: 140px; border-radius: 50%; overflow: hidden; animation: fspin 5s linear infinite; animation-play-state: {{play}}"><span style="position: absolute; inset: 0; background: {{sky}}"></span><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: {{sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{sea}}"></span><span style="position: absolute; left: 64px; top: 64px; width: 12px; height: 12px; border-radius: 50%; background: #17161A"></span></span>
+    <span style="position: absolute; left: 87px; top: 87px; width: 156px; height: 156px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.12); box-sizing: border-box; transform: rotate({{songDeg}}deg)"><span style="position: absolute; left: 70px; top: -7px; width: 12px; height: 12px; border-radius: 50%; background: #F2EFE9; box-shadow: 0 0 10px rgba(255,255,255,0.8)"></span></span>
+  </div>
+  <div style="display: flex; gap: 10px; margin-top: 22px">
+    <div style="flex: 1; background: #1F1D23; border-radius: 14px; padding: 10px 12px"><div style="font-size: 12px; color: #FF8A70; font-weight: 700">● タイマー</div><div style="font-size: 26px; font-weight: 900">{{remTxt}}</div></div>
+    <div style="flex: 1; background: #1F1D23; border-radius: 14px; padding: 10px 12px"><div style="font-size: 12px; color: #E6E2EA; font-weight: 700">○ この曲</div><div style="font-size: 26px; font-weight: 900">{{songPos}}<span style="font-size: 13px; color: #A8A2AD; font-weight: 400"> / {{songLen}}</span></div></div>
+  </div>
+  <div style="text-align: center; margin-top: 14px"><div style="font-size: 20px; font-weight: 900">{{title}}</div><div style="font-size: 13px; color: #A8A2AD; margin-top: 2px">{{artist}}</div></div>
+
+  <div style="display: flex; align-items: center; justify-content: center; gap: 36px; margin-top: 12px">
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg>
+    <button onClick="{{toggle}}" aria-label="再生・一時停止" style="width: 64px; height: 64px; border-radius: 50%; border: 0; background: #FF4F2E; color: #17161A; display: grid; place-items: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="{{playIcon}}"></path></svg></button>
+    <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="#F2EFE9"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg>
+  </div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #4A4650; border-radius: 14px">
+    <span style="font-size: 12px; color: #A8A2AD; margin-right: auto">試す</span>
+    <button onClick="{{toggle}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">{{playLabel}}</button>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const SONGS = [['Gymnopédie No.1','サティ',212,0],['Clair de Lune','ドビュッシー',302,1],['Nocturne Op.9 No.2','ショパン',270,2],['The Entertainer','ジョプリン',238,3],['Arabesque No.1','ドビュッシー',260,0],['Für Elise','ベートーヴェン',218,5]];
+    const t = this.state.t, playing = this.state.playing;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const el = t * 1500, rem = 1500 - el;
+    let acc = 0, ci = 0, inSong = 0;
+    SONGS.forEach((s, i) => { if (el >= acc && el < acc + s[2]) { ci = i; inSong = el - acc; } acc += s[2]; });
+    if (t >= 1) { ci = SONGS.length - 1; inSong = SONGS[ci][2]; }
+    const cs = SONGS[ci], cp = P[cs[3]];
+    const base = {
+      t: t, playing: playing, done: t >= 1,
+      remTxt: t >= 1 ? '0:00' : fmt(rem), remMin: Math.ceil(rem / 60),
+      deg: Math.round(t * 360), pct: Math.round(t * 100),
+      title: cs[0], artist: cs[1], sky: cp[0], sun: cp[1], sea: cp[2],
+      songPos: fmt(inSong), songLen: fmt(cs[2]), songPct: Math.round(inSong / cs[2] * 100),
+      play: playing ? 'running' : 'paused',
+      playLabel: playing ? '音楽 ❚❚' : '音楽 ▶',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 })
+    };
+    return Object.assign(base, { songDeg: Math.round(base.songPct * 3.6) });
+  }
+}
+</script>
+</body>
+</html>

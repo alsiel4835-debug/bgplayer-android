@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>名機1 クリックホイール（iPod）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes rspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: linear-gradient(180deg,#F7F6F3,#DEDCD7); color: #1C1C1E; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+
+  <div style="background: #101216; border-radius: 16px; padding: 12px 14px 14px; color: #F2F2F2; box-shadow: inset 0 0 0 3px #CFCDC8, 0 2px 0 #FFFFFF">
+    <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #D9D9DE; padding-bottom: 8px; border-bottom: 1px solid #2A2D33">
+      <span>{{playMark}} 再生中</span><span>作業 2 / 4</span>
+    </div>
+    <div style="display: flex; gap: 14px; margin-top: 12px; align-items: center">
+      <span style="position: relative; flex: none; width: 112px; height: 112px; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 14px rgba(0,0,0,0.5)"><span style="position: absolute; inset: 0; background: {{sky}}"></span><span style="position: absolute; left: 50%; top: 14%; height: 40%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: {{sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{sea}}"></span></span>
+      <span style="min-width: 0; flex-grow: 1">
+        <span style="display: block; font-size: 17px; font-weight: 900; line-height: 1.25">{{title}}</span>
+        <span style="display: block; font-size: 12px; color: #B8B8C0; margin-top: 4px">{{artist}}</span>
+        <span style="display: block; font-size: 12px; color: #F4B740; margin-top: 10px; font-weight: 700">休憩まで {{remTxt}}</span>
+      </span>
+    </div>
+    <div style="height: 6px; border-radius: 3px; background: #2A2D33; margin-top: 14px"><div style="width: {{songPct}}%; height: 6px; border-radius: 3px; background: linear-gradient(#9BC3FF,#4A86E8)"></div></div>
+    <div style="display: flex; justify-content: space-between; font-size: 11px; color: #9A9AA2; margin-top: 4px"><span>{{pos}}</span><span>-{{len}}</span></div>
+  </div>
+
+  <div style="position: relative; width: 300px; height: 300px; margin: 30px auto 0">
+    <span style="position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(#F4B740 0deg {{remDeg}}deg, #D3D1CC {{remDeg}}deg 360deg)"></span>
+    <span style="position: absolute; inset: 6px; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #FFFFFF, #ECEBE8 70%); box-shadow: inset 0 1px 0 #FFFFFF, 0 2px 6px rgba(0,0,0,0.12)"></span>
+    <button onClick="{{goTimer}}" style="position: absolute; left: 110px; top: 18px; width: 80px; height: 44px; border: 0; background: none; color: #77777D; font-size: 14px; font-weight: 900; letter-spacing: 1px">MENU</button>
+    <button onClick="{{prev}}" aria-label="前の曲" style="position: absolute; left: 14px; top: 128px; width: 48px; height: 44px; border: 0; background: none; color: #77777D; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg></button>
+    <button onClick="{{next}}" aria-label="次の曲" style="position: absolute; right: 14px; top: 128px; width: 48px; height: 44px; border: 0; background: none; color: #77777D; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg></button>
+    <button onClick="{{toggle}}" aria-label="タイマーと曲を開始・一時停止" style="position: absolute; left: 120px; bottom: 14px; width: 60px; height: 44px; border: 0; background: none; color: #77777D; display: grid; place-items: center"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="{{playIcon}}"></path></svg></button>
+    <button onClick="{{toggle}}" aria-label="タイマーと曲を開始・一時停止" style="position: absolute; left: 95px; top: 95px; width: 110px; height: 110px; border-radius: 50%; border: 0; background: radial-gradient(circle at 50% 30%, #FAFAF8, #DAD8D3); box-shadow: inset 0 0 0 1px #C9C7C2"></button>
+  </div>
+  <div style="font-size: 12px; color: #6E6C68; text-align: center; margin-top: 16px; line-height: 1.6">ホイールのふちの黄色＝タイマーの残り。<br>まん中のボタンでタイマーと曲をいっしょに開始・一時停止。<br>ふちを指でなぞると音量（MENUはタイマー画面へ）</div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #B9B6B0; border-radius: 14px">
+    <span style="font-size: 12px; color: #6E6C68; margin-right: auto">試す</span>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #B9B6B0; background: none; color: inherit; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #B9B6B0; background: none; color: inherit; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true, ci: 1, col: 0, vol: 6, pv: 0 }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const S = [['Gymnopédie No.1','エリック・サティ',212],['Clair de Lune','クロード・ドビュッシー',302],['Nocturne Op.9 No.2','フレデリック・ショパン',270],['The Entertainer','スコット・ジョプリン',238],['Für Elise','ベートーヴェン',175]];
+    const st = this.state, t = st.t, playing = st.playing, ci = st.ci;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const rem = Math.max(0, 1500 * (1 - t));
+    const cs = S[ci], cp = P[ci];
+    const songPct = 42;
+    const base = {
+      t: t, playing: playing, deg: Math.round(t * 360), remDeg: Math.round((1 - t) * 360), pct: Math.round(t * 100), remPct: Math.round((1 - t) * 100),
+      remTxt: fmt(rem), mm: String(Math.floor(rem / 60)).padStart(2, '0'), ss: String(Math.round(rem) % 60).padStart(2, '0'),
+      title: cs[0], artist: cs[1], len: fmt(cs[2]), pos: fmt(cs[2] * songPct / 100), songPct: songPct, no: String(ci + 1).padStart(2, '0'),
+      sky: cp[0], sun: cp[1], sea: cp[2],
+      play: playing ? 'running' : 'paused',
+      stateTxt: playing ? '作業中 · 曲も再生中' : '一時停止中（タイマーも曲も）',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      stop: () => this.setState({ playing: false }),
+      start: () => this.setState({ playing: true }),
+      next: () => this.setState({ ci: (ci + 1) % S.length }),
+      prev: () => this.setState({ ci: (ci + S.length - 1) % S.length }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 }),
+      volUp: () => this.setState({ vol: Math.min(10, st.vol + 1) }),
+      volDown: () => this.setState({ vol: Math.max(0, st.vol - 1) }),
+      vol: st.vol, volPct: st.vol * 10
+    };
+    return Object.assign(base, { playMark: playing ? '▶' : '❚❚', goTimer: () => {} });
+  }
+}
+</script>
+</body>
+</html>

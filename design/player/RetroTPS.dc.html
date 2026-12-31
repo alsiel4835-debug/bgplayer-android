@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>名機2 初代ウォークマン（TPS-L2）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes rspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #1B1C20; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 16px; overflow: hidden; position: relative">
+
+  <div style="display: flex; gap: 6px; padding: 0 18px; position: relative; z-index: 1">
+    <sc-for list="{{keys}}" as="k" hint-placeholder-count="4">
+      <button onClick="{{k.go}}" aria-label="{{k.label}}" style="flex: 1; height: 58px; border: 0; border-radius: 8px 8px 0 0; background: linear-gradient(#E8EAEE,#AEB3BA); color: #2A2E36; font-size: 13px; font-weight: 900; transform: translateY({{k.y}}px); box-shadow: inset 0 -6px 0 rgba(0,0,0,0.18)">{{k.label}}</button>
+    </sc-for>
+  </div>
+  <div style="border-radius: 22px; overflow: hidden; box-shadow: 0 24px 50px rgba(0,0,0,0.55); margin-top: -4px">
+    <div style="background: linear-gradient(180deg,#D9DDE2,#AFB5BD); padding: 18px 18px 16px">
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <span style="font-size: 18px; font-weight: 900; letter-spacing: 3px; color: #2E3B57">BG-L2</span>
+        <span style="font-size: 11px; font-weight: 700; color: #4A5468; letter-spacing: 1px">STEREO · TIMER</span>
+      </div>
+      <div style="position: relative; height: 170px; margin-top: 12px; border-radius: 10px; background: #2B2F37; box-shadow: inset 0 3px 8px rgba(0,0,0,0.6); overflow: hidden">
+        <span style="position: absolute; left: 14px; right: 14px; top: 14px; bottom: 14px; border-radius: 6px; overflow: hidden"><span style="position: absolute; inset: 0; background: {{sky}}"></span><span style="position: absolute; left: 50%; top: 14%; height: 40%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50%; background: {{sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{sea}}"></span></span>
+        <span style="position: absolute; left: 14px; right: 14px; top: 14px; height: 30px; background: rgba(0,0,0,0.55); color: #FFFFFF; font-size: 13px; font-weight: 900; display: flex; align-items: center; padding: 0 10px; border-radius: 6px 6px 0 0">A　{{title}}</span>
+        <span style="position: absolute; left: 70px; right: 70px; top: 88px; height: 54px; border-radius: 27px; background: rgba(20,20,26,0.82)"></span>
+        <span style="position: absolute; left: 82px; top: 96px; width: 38px; height: 38px; border-radius: 50%; background: repeating-conic-gradient(#F2EFE9 0 20deg, #BDB5A6 20deg 60deg); animation: rspin 2.4s linear infinite; animation-play-state: {{play}}"></span>
+        <span style="position: absolute; right: 82px; top: 96px; width: 38px; height: 38px; border-radius: 50%; background: repeating-conic-gradient(#F2EFE9 0 20deg, #BDB5A6 20deg 60deg); animation: rspin 2.4s linear infinite; animation-play-state: {{play}}"></span>
+      </div>
+    </div>
+    <div style="background: linear-gradient(180deg,#3E5D8F,#2D4775); padding: 16px 18px 18px; display: flex; align-items: center; gap: 14px">
+      <span style="display: flex; gap: 3px">
+        <sc-for list="{{digits}}" as="d" hint-placeholder-count="5">
+          <span style="width: 28px; height: 40px; border-radius: 4px; background: {{d.bg}}; color: {{d.fg}}; font-size: 24px; font-weight: 900; display: grid; place-items: center; font-family: monospace">{{d.c}}</span>
+        </sc-for>
+      </span>
+      <span style="flex-grow: 1; font-size: 13px; font-weight: 700; color: #D6E0F2; line-height: 1.4">休憩まで</span>
+      <button onClick="{{adv}}" aria-label="次の時間へ" style="width: 64px; height: 64px; border-radius: 50%; border: 0; padding: 0; background: radial-gradient(circle at 40% 35%, #FFA24D, #E8681F); color: #2A1608; font-size: 12px; font-weight: 900; white-space: nowrap; box-shadow: 0 4px 0 #A84812">休憩へ</button>
+    </div>
+  </div>
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; margin-top: 18px; line-height: 1.6">上のキーは本物のように押し込まれる。PLAYでタイマーと曲が同時に始まり、<br>STOPでいっしょに止まる。オレンジの丸（元はHOTLINE）は「休憩へ」</div>
+  <div style="flex-grow: 1"></div>
+  <div style="display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 8px 10px; border: 1px dashed #4A4650; border-radius: 14px">
+    <span style="font-size: 12px; color: #A8A2AD; margin-right: auto">試す</span>
+    <button onClick="{{adv}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: inherit; font-size: 12px; font-weight: 700">＋5分すすめる</button>
+    <button onClick="{{reset}}" style="height: 32px; padding: 0 12px; border-radius: 16px; border: 1px solid #4A4650; background: none; color: inherit; font-size: 12px; font-weight: 700">最初から</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { t: 0.25, playing: true, ci: 1, col: 0, vol: 6, pv: 0 }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const S = [['Gymnopédie No.1','エリック・サティ',212],['Clair de Lune','クロード・ドビュッシー',302],['Nocturne Op.9 No.2','フレデリック・ショパン',270],['The Entertainer','スコット・ジョプリン',238],['Für Elise','ベートーヴェン',175]];
+    const st = this.state, t = st.t, playing = st.playing, ci = st.ci;
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s) % 60).padStart(2, '0');
+    const rem = Math.max(0, 1500 * (1 - t));
+    const cs = S[ci], cp = P[ci];
+    const songPct = 42;
+    const base = {
+      t: t, playing: playing, deg: Math.round(t * 360), remDeg: Math.round((1 - t) * 360), pct: Math.round(t * 100), remPct: Math.round((1 - t) * 100),
+      remTxt: fmt(rem), mm: String(Math.floor(rem / 60)).padStart(2, '0'), ss: String(Math.round(rem) % 60).padStart(2, '0'),
+      title: cs[0], artist: cs[1], len: fmt(cs[2]), pos: fmt(cs[2] * songPct / 100), songPct: songPct, no: String(ci + 1).padStart(2, '0'),
+      sky: cp[0], sun: cp[1], sea: cp[2],
+      play: playing ? 'running' : 'paused',
+      stateTxt: playing ? '作業中 · 曲も再生中' : '一時停止中（タイマーも曲も）',
+      playIcon: playing ? 'M6 5h4v14H6zM14 5h4v14h-4z' : 'M7 4.5v15l12.5-7.5z',
+      toggle: () => this.setState({ playing: !playing }),
+      stop: () => this.setState({ playing: false }),
+      start: () => this.setState({ playing: true }),
+      next: () => this.setState({ ci: (ci + 1) % S.length }),
+      prev: () => this.setState({ ci: (ci + S.length - 1) % S.length }),
+      adv: () => this.setState({ t: Math.min(1, Math.round((t + 0.2) * 100) / 100) }),
+      reset: () => this.setState({ t: 0 }),
+      volUp: () => this.setState({ vol: Math.min(10, st.vol + 1) }),
+      volDown: () => this.setState({ vol: Math.max(0, st.vol - 1) }),
+      vol: st.vol, volPct: st.vol * 10
+    };
+    const mmss = base.mm + ':' + base.ss;
+    return Object.assign(base, {
+      keys: [['◀◀', base.prev, 0], ['PLAY', base.start, playing ? 10 : 0], ['▶▶', base.next, 0], ['STOP', base.stop, playing ? 0 : 10]].map(k => ({ label: k[0], go: k[1], y: k[2] })),
+      digits: mmss.split('').map(ch => ({ c: ch, bg: ch === ':' ? 'transparent' : '#14161B', fg: ch === ':' ? '#D6E0F2' : '#F2EFE9' }))
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>トグル・タイマー・音量</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&family=DotGothic16&family=Archivo:wdth,wght@112,800&family=Share+Tech+Mono&family=M+PLUS+Rounded+1c:wght@500;800&family=Zen+Old+Mincho:wght@400;700&family=Dela+Gothic+One&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1200px; height: 720px; box-sizing: border-box; padding: 36px 40px; background: #f4f2ee; color: #1a1a1a; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; gap: 20px">
+  <div style="display: flex; align-items: baseline; justify-content: space-between">
+    <h1 style="margin: 0; font-size: 34px; font-weight: 900">トグル・タイマー・音量</h1>
+    <span style="font-size: 15px; color: #5f5a55">シャッフル（オン）・リピート（オフ）・おやすみタイマー・音量の並び</span>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px">
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">1 レコード</div>
+      <div style="height: 68px; border-radius: 16px; background: #17161a; color: #a8a2ad; display: flex; align-items: center; gap: 10px; padding: 0 16px">
+        <button aria-label="シャッフル" aria-pressed="true" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: rgba(255,79,46,0.18); color: #ff4f2e; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3M14 10c.8-1.6 1.7-3 3-3h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+        <button aria-label="リピート" aria-pressed="false" style="width: 44px; height: 44px; border: 0; border-radius: 50%; background: none; color: #8a848f; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></svg></button>
+        <button style="height: 36px; padding: 0 14px; border: 1px solid #4a4650; border-radius: 18px; background: none; color: #f2efe9; font-size: 13px">タイマー 30分</button>
+        <span style="flex-grow: 1; height: 4px; border-radius: 2px; background: #34303a; margin-left: 6px"><span style="display: block; width: 60%; height: 4px; border-radius: 2px; background: #f2efe9"></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">2 カセット</div>
+      <div style="height: 68px; border-radius: 12px; background: #23484c; color: #f4efe6; display: flex; align-items: center; gap: 10px; padding: 0 14px">
+        <button aria-label="シャッフル" aria-pressed="true" style="height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: #d9482b; color: #fffaf0; font-size: 12px; font-weight: 900; box-shadow: 0 1px 0 #8c2a17; transform: translateY(2px)">SHUFFLE</button>
+        <button aria-label="リピート" aria-pressed="false" style="height: 44px; padding: 0 10px; border: 0; border-radius: 6px; background: #e6dfd2; color: #23484c; font-size: 12px; font-weight: 900; box-shadow: 0 4px 0 #a89f90">REPEAT</button>
+        <span style="font-size: 12px; color: #b9d0c9; margin-left: 4px">TIMER</span><span style="background: #0f2224; border-radius: 4px; padding: 4px 8px; font-weight: 700">30</span>
+        <span style="flex-grow: 1; display: flex; gap: 3px; align-items: flex-end; height: 26px; margin-left: 6px"><span style="flex: 1; height: 30%; background: #f2b134"></span><span style="flex: 1; height: 45%; background: #f2b134"></span><span style="flex: 1; height: 60%; background: #f2b134"></span><span style="flex: 1; height: 75%; background: #d9482b"></span><span style="flex: 1; height: 90%; background: #3d6a6e"></span><span style="flex: 1; height: 100%; background: #3d6a6e"></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">3 スイス</div>
+      <div style="height: 68px; background: #ffffff; border-top: 6px solid #0d0d0d; box-sizing: border-box; display: grid; grid-template-columns: 1fr 1fr 1fr 1.4fr; font-family: 'Archivo', 'Zen Kaku Gothic New', sans-serif; font-weight: 800; font-size: 14px">
+        <button aria-label="シャッフル" aria-pressed="true" style="border: 0; background: #e4002b; color: #ffffff; text-align: left; padding: 0 12px">Shuffle ●</button>
+        <button aria-label="リピート" aria-pressed="false" style="border: 0; background: #ffffff; color: #0d0d0d; text-align: left; padding: 0 12px">Repeat ○</button>
+        <button style="border: 0; border-left: 2px solid #0d0d0d; background: #ffffff; color: #0d0d0d; text-align: left; padding: 0 12px">Timer 30′</button>
+        <span style="display: flex; align-items: center; gap: 8px; padding: 0 12px; border-left: 2px solid #0d0d0d">Vol <span style="flex-grow: 1; display: flex; height: 10px"><span style="width: 60%; background: #0d0d0d"></span><span style="flex-grow: 1; background: #e5e5e5"></span></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">4 ジャケット色</div>
+      <div style="height: 68px; border-radius: 20px; background: #136c74; color: #ffffff; position: relative; overflow: hidden">
+        <div aria-hidden="true" style="position: absolute; left: 300px; top: -60px; width: 220px; height: 160px; border-radius: 50%; background: #ff8a5c; filter: blur(40px); opacity: 0.7"></div>
+        <div style="position: relative; height: 100%; display: flex; align-items: center; gap: 10px; padding: 0 14px">
+          <button aria-label="シャッフル" aria-pressed="true" style="width: 44px; height: 44px; border: 0; border-radius: 14px; background: #ffffff; color: #0c4a54; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3c4 0 6 10 10 10h4M3 17h3c1.5 0 2.7-1.4 3.8-3M14 10c.8-1.6 1.7-3 3-3h3M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button>
+          <button aria-label="リピート" aria-pressed="false" style="width: 44px; height: 44px; border: 0; border-radius: 14px; background: rgba(255,255,255,0.14); color: #ffffff; display: grid; place-items: center"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V9a3 3 0 0 1 3-3h12M16 3l3 3-3 3M20 13v2a3 3 0 0 1-3 3H5M8 21l-3-3 3-3"/></svg></button>
+          <button style="height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: rgba(255,255,255,0.14); color: #ffffff; font-size: 13px">30分で停止</button>
+          <span style="flex-grow: 1; height: 28px; border-radius: 14px; background: rgba(255,255,255,0.18); overflow: hidden"><span style="display: block; width: 60%; height: 28px; background: rgba(255,255,255,0.85)"></span></span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">5 シティポップ</div>
+      <div style="height: 68px; border-radius: 34px; background: #ffe6d8; color: #2c2350; display: flex; align-items: center; gap: 8px; padding: 0 12px; font-family: 'M PLUS Rounded 1c', sans-serif; font-size: 13px; box-shadow: inset 0 0 0 2px #ffc9b5">
+        <button aria-label="シャッフル" aria-pressed="true" style="height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: #ff5d8f; color: #2c2350; font-weight: 800">シャッフル</button>
+        <button aria-label="リピート" aria-pressed="false" style="height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: #ffffff; color: #2c2350; font-weight: 500">リピート</button>
+        <button style="height: 42px; padding: 0 14px; border: 0; border-radius: 21px; background: #2c2350; color: #ffe6d8; font-weight: 800">30分</button>
+        <span style="flex-grow: 1; height: 10px; border-radius: 5px; background: #ffc9b5; position: relative; margin-left: 6px"><span style="display: block; width: 60%; height: 10px; border-radius: 5px; background: #ff5d8f"></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">6 ドット絵</div>
+      <div style="height: 68px; box-sizing: border-box; background: #101129; border: 4px solid #f4f1de; color: #f4f1de; display: flex; align-items: center; gap: 14px; padding: 0 12px; font-family: 'DotGothic16', monospace; font-size: 15px">
+        <button aria-label="シャッフル" aria-pressed="true" style="border: 0; background: none; color: #f2c94c; font-size: 15px">■ まぜる</button>
+        <button aria-label="リピート" aria-pressed="false" style="border: 0; background: none; color: #f4f1de; font-size: 15px">□ くりかえし</button>
+        <span>⏲ 30ふん</span>
+        <span style="flex-grow: 1; display: flex; gap: 2px; height: 14px; border: 2px solid #f4f1de; padding: 2px"><span style="flex: 1; background: #7fc47f"></span><span style="flex: 1; background: #7fc47f"></span><span style="flex: 1; background: #7fc47f"></span><span style="flex: 1; background: #3b3f86"></span><span style="flex: 1; background: #3b3f86"></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">7 ジン</div>
+      <div style="height: 68px; background: #f1ede3; color: #151515; display: flex; align-items: center; gap: 12px; padding: 0 14px; box-shadow: inset 0 0 0 1px #d8d2c4">
+        <button aria-label="シャッフル" aria-pressed="true" style="height: 40px; padding: 0 10px; border: 2px solid #151515; background: #ffe066; color: #151515; font-weight: 900; font-size: 13px; transform: rotate(-3deg)">まぜる ✓</button>
+        <button aria-label="リピート" aria-pressed="false" style="height: 40px; padding: 0 10px; border: 2px dashed #151515; background: none; color: #151515; font-weight: 900; font-size: 13px; transform: rotate(2deg)">くりかえし</button>
+        <span style="border: 2px solid #e23d28; color: #e23d28; border-radius: 50%; width: 40px; height: 40px; display: grid; place-items: center; font-weight: 900; font-size: 12px; transform: rotate(10deg)">30分</span>
+        <svg aria-hidden="true" viewBox="0 0 200 20" preserveAspectRatio="none" style="flex-grow: 1; height: 20px; min-width: 0"><path d="M2 18 L198 2 L198 18 Z" fill="none" stroke="#151515" stroke-width="2"/><path d="M2 18 L120 8 L120 18 Z" fill="#151515"/></svg>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">8 オシロ</div>
+      <div style="height: 68px; border-radius: 12px; background: #2b2e2c; color: #9aa29c; display: flex; align-items: center; gap: 10px; padding: 0 12px; font-family: 'Share Tech Mono', monospace; font-size: 12px">
+        <button aria-label="シャッフル" aria-pressed="true" style="height: 42px; padding: 0 10px; border: 0; border-radius: 6px; background: #0a120d; color: #7dffa8; box-shadow: inset 0 0 0 2px #7dffa8; font-size: 12px">RND ON</button>
+        <button aria-label="リピート" aria-pressed="false" style="height: 42px; padding: 0 10px; border: 0; border-radius: 6px; background: #0a120d; color: #7d857f; font-size: 12px">LOOP OFF</button>
+        <span style="background: #0a120d; color: #7dffa8; border-radius: 6px; padding: 12px 10px">SLP 30:00</span>
+        <span style="flex-grow: 1; display: flex; align-items: center; gap: 6px">GAIN<span style="width: 34px; height: 34px; border-radius: 50%; background: #1a1c1b; box-shadow: 0 0 0 3px #3a3e3b; position: relative"><span style="position: absolute; left: 16px; top: 4px; width: 2px; height: 12px; background: #7dffa8; transform: rotate(40deg); transform-origin: 1px 13px"></span></span>-6dB</span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">9 夜の湖</div>
+      <div style="height: 68px; border-radius: 16px; background: #15303f; color: #a9c3cf; display: flex; align-items: center; gap: 16px; padding: 0 18px; font-size: 13px">
+        <button aria-label="シャッフル" aria-pressed="true" style="border: 0; background: none; color: #eef3f5; font-size: 13px; padding: 10px 0; border-bottom: 1px solid #f4efdc">シャッフル</button>
+        <button aria-label="リピート" aria-pressed="false" style="border: 0; background: none; color: #7f9aa6; font-size: 13px; padding: 10px 0">リピート</button>
+        <span style="font-family: 'Zen Old Mincho', serif; color: #eef3f5; font-size: 16px">残り 30分</span>
+        <span style="flex-grow: 1; height: 1px; background: rgba(238,243,245,0.2); position: relative"><span style="position: absolute; left: 60%; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: #f4efdc; box-shadow: 0 0 8px #f4efdc"></span></span>
+      </div>
+    </div>
+
+    <div>
+      <div style="font-size: 14px; font-weight: 700; margin-bottom: 6px">10 ポスター</div>
+      <div style="height: 68px; background: #111111; color: #ffffff; display: flex; align-items: center; gap: 10px; padding: 0 14px">
+        <button aria-label="シャッフル" aria-pressed="true" style="height: 44px; padding: 0 16px; border: 0; border-radius: 22px; background: #ff7a1a; color: #111111; font-weight: 900; font-size: 13px">シャッフル</button>
+        <button aria-label="リピート" aria-pressed="false" style="height: 44px; padding: 0 16px; border: 1px solid #3a3a3a; border-radius: 22px; background: none; color: #ffffff; font-size: 13px">リピート</button>
+        <button style="height: 44px; padding: 0 16px; border: 1px solid #3a3a3a; border-radius: 22px; background: none; color: #ffffff; font-size: 13px">30分</button>
+        <span style="flex-grow: 1; height: 4px; background: #2e2e2e"><span style="display: block; width: 60%; height: 4px; background: #ffffff"></span></span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1200,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

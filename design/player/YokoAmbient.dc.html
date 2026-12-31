@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>夜の湖（横）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;700&family=Zen+Kaku+Gothic+New:wght@400;500&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes drift{50%{transform:translateX(24px)}}
+.mist{animation:drift 9s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.mist{animation:none}}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; position: relative; overflow: hidden; background: #15303f; color: #eef3f5; font-family: 'Zen Kaku Gothic New', sans-serif">
+  <svg role="img" aria-label="ジャケット：月が映る夜の湖と山なみ" width="844" height="390" viewBox="0 0 844 390" style="position: absolute; inset: 0">
+    <rect width="844" height="250" fill="#15303f"/>
+    <circle cx="500" cy="104" r="44" fill="{{moon}}"/>
+    <circle cx="500" cy="104" r="66" fill="{{moon}}" opacity="0.08"/>
+    <path d="M0 200 L90 150 L160 186 L250 130 L340 190 L430 150 L520 196 L610 140 L700 184 L780 150 L844 176 L844 250 L0 250 Z" fill="#1e4152"/>
+    <path d="M0 226 L120 196 L230 222 L340 190 L460 228 L580 200 L700 230 L844 206 L844 250 L0 250 Z" fill="#14303d"/>
+    <rect y="250" width="844" height="140" fill="#0d2230"/>
+    <rect x="462" y="264" width="76" height="4" rx="2" fill="{{moon}}" opacity="0.7"/>
+    <rect x="474" y="282" width="52" height="4" rx="2" fill="{{moon}}" opacity="0.5"/>
+    <rect x="482" y="300" width="36" height="3" rx="1.5" fill="{{moon}}" opacity="0.35"/>
+    <rect x="490" y="316" width="20" height="3" rx="1.5" fill="{{moon}}" opacity="0.25"/>
+    <rect class="mist" x="-40" y="232" width="420" height="20" rx="10" fill="#eef3f5" opacity="0.08"/>
+  </svg>
+
+  <div style="position: absolute; left: 32px; top: 26px">
+    <div style="font-family: 'Zen Old Mincho', serif; font-size: 68px; line-height: 1">23:41</div>
+    <div style="font-size: 13px; color: #a9c3cf; margin-top: 6px">12月29日（火）· おやすみタイマー 30分</div>
+  </div>
+
+  <div style="position: absolute; left: 32px; top: 270px; width: 360px">
+    <h1 style="margin: 0; font-family: 'Zen Old Mincho', serif; font-size: 28px; font-weight: 700; line-height: 1.2">雨だれ</h1>
+    <p style="margin: 4px 0 0; font-size: 14px; color: #a9c3cf">ショパン · 前奏曲 第15番</p>
+    <div style="height: 2px; background: rgba(238,243,245,0.2); margin-top: 14px"><div style="width: 30%; height: 2px; background: {{moon}}"></div></div>
+  </div>
+
+  <div style="position: absolute; right: 32px; top: 286px; display: flex; align-items: center; gap: 18px">
+    <button aria-label="前の曲" style="width: 52px; height: 52px; border: 0; background: none; color: #eef3f5"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M19 5v14L9 12z"/></svg></button>
+    <button aria-label="一時停止" style="width: 72px; height: 72px; border: 1.5px solid rgba(238,243,245,0.6); border-radius: 50%; background: none; color: #eef3f5; display: grid; place-items: center"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button aria-label="次の曲" style="width: 52px; height: 52px; border: 0; background: none; color: #eef3f5"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 5v14M5 5v14l10-7z"/></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"moon":{"editor":"color","default":"#f4efdc","options":["#f4efdc","#ffd8a8","#cfe8ff","#ffc2d1"]},"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { moon: this.props.moon ?? '#f4efdc' };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案C A面＝作業、B面＝休憩</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+@keyframes hspin{to{transform:rotate(360deg)}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: {{chipBg}}; color: {{chipFg}}">{{chip}}</span>
+    <span style="font-size: 12px; color: #A8A2AD">1セット＝レコード1枚</span>
+  </div>
+
+  <div style="position: relative; width: 350px; height: 340px; margin-top: 14px">
+    <div style="position: absolute; left: 25px; top: 25px; width: 300px; height: 300px; border-radius: 50%; background: repeating-radial-gradient(circle, #1B1A1F 0 2px, #25242A 2px 4px); box-shadow: 0 18px 40px rgba(0,0,0,0.55)"></div>
+    <div style="position: absolute; left: {{pl}}px; top: {{pl}}px; width: {{pd}}px; height: {{pd}}px; box-sizing: border-box; border-radius: 50%; border: {{pw}}px solid {{played}}"></div>
+    <sc-for list="{{gaps}}" as="g" hint-placeholder-count="5">
+      <div style="position: absolute; left: {{g.l}}px; top: {{g.l}}px; width: {{g.d}}px; height: {{g.d}}px; box-sizing: border-box; border-radius: 50%; border: 2px solid #4C4A53"></div>
+    </sc-for>
+    <div style="position: absolute; left: 117px; top: 117px; width: 116px; height: 116px; border-radius: 50%; background: {{label}}; color: #17161A; animation: hspin 6s linear infinite; animation-play-state: running">
+      <span style="position: absolute; left: 54px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: rgba(0,0,0,0.35)"></span>
+      <span style="position: absolute; left: 53px; top: 53px; width: 10px; height: 10px; border-radius: 50%; background: #17161A"></span>
+    </div>
+    <div style="position: absolute; left: 117px; top: 117px; width: 116px; height: 116px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #17161A; pointer-events: none">
+      <span style="font-size: 13px; font-weight: 900">{{side}}面 · {{phase}}</span>
+      <span style="font-size: 12px; font-weight: 700; margin-top: 30px">残り {{remain}}</span>
+    </div>
+    <div style="position: absolute; left: {{px}}px; top: {{py}}px; width: {{armLen}}px; height: 5px; border-radius: 3px; background: #CFCAC2; transform-origin: 0 50%; transform: rotate({{armDeg}}deg)"></div>
+    <div style="position: absolute; left: {{pxc}}px; top: {{pyc}}px; width: 22px; height: 22px; border-radius: 50%; background: #CFCAC2; box-shadow: 0 4px 10px rgba(0,0,0,0.5)"></div>
+  </div>
+
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; margin-top: 2px">針が内側に進むほど、休憩が近い。線は曲の切れ目</div>
+
+  <div style="margin-top: 14px; background: #1F1D23; border-radius: 18px; padding: 10px 8px">
+    <div style="font-size: 13px; font-weight: 700; color: #CFC9D3; padding: 0 8px 6px">{{side}}面の曲 · {{listSub}}</div>
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 10px; background: {{r.bg}}">
+        <span style="width: 28px; font-size: 12px; font-weight: 700; color: {{r.nc}}">{{r.no}}</span>
+        <span style="flex-grow: 1; min-width: 0; font-size: 14px; font-weight: 700; color: {{r.tc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span>
+        <span style="font-size: 12px; color: #A8A2AD">{{r.lenTxt}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <button onClick="{{flip}}" style="height: 52px; border-radius: 26px; border: 0; background: {{label}}; color: #17161A; font-size: 15px; font-weight: 900">{{flipLabel}}</button>
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; margin-top: 10px; line-height: 1.5">時間がくると盤が裏返り、B面（休憩用の曲）に。<br>休憩が終わると次のレコードのA面へ</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { side: 'A' }; }
+  renderVals() {
+    const A = this.state.side === 'A';
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+    const songs = A
+      ? [['Gymnopédie No.1', 212], ['Clair de Lune', 302], ['Nocturne Op.9 No.2', 270], ['The Entertainer', 238], ['Arabesque No.1', 260], ['Gnossienne No.1', 220]]
+      : [['Für Elise', 175], ['Maple Leaf Rag', 125]];
+    const total = songs.reduce((a, s) => a + s[1], 0);
+    const elapsed = A ? 380 : 110;
+    const RO = 146, RI = 64, cx = 175, cy = 175;
+    const rAt = t => RO - t / total * (RO - RI);
+    const gaps = [];
+    let acc = 0, curIdx = 0;
+    songs.forEach((s, i) => {
+      if (elapsed >= acc && elapsed < acc + s[1]) curIdx = i;
+      acc += s[1];
+      if (i < songs.length - 1) { const r = rAt(acc); gaps.push({ l: Math.round(cx - r), d: Math.round(r * 2) }); }
+    });
+    const rc = rAt(elapsed);
+    const nx = cx + rc * 0.77, ny = cy - rc * 0.64;
+    const px = 336, py = 30;
+    const accent = A ? '#FF4F2E' : '#3FBFA8';
+    return {
+      side: this.state.side,
+      phase: A ? '作業' : '休憩',
+      chip: A ? '作業 2 / 4 · A面' : '休憩 · B面',
+      chipBg: A ? '#3A1F1A' : '#163530', chipFg: A ? '#FF8A70' : '#7FD3B0',
+      label: accent,
+      remain: fmt(total - elapsed),
+      played: A ? 'rgba(255,79,46,0.16)' : 'rgba(63,191,168,0.18)',
+      pl: Math.round(cx - RO), pd: RO * 2, pw: Math.round(RO - rc),
+      gaps: gaps,
+      px: px, py: py, pxc: px - 11, pyc: py - 11,
+      armLen: Math.round(Math.hypot(nx - px, ny - py)),
+      armDeg: Math.round(Math.atan2(ny - py, nx - px) * 180 / Math.PI),
+      listSub: songs.length + '曲 · ' + fmt(total),
+      rows: songs.map((s, i) => ({
+        no: this.state.side + (i + 1), title: s[0], lenTxt: fmt(s[1]),
+        bg: i === curIdx ? '#2C2930' : 'transparent',
+        nc: i === curIdx ? accent : '#8E8894',
+        tc: i < curIdx ? '#8E8894' : (i === curIdx ? accent : '#F2EFE9')
+      })),
+      flipLabel: A ? '盤を裏返す（試す）' : 'A面に戻す',
+      flip: () => this.setState({ side: A ? 'B' : 'A' })
+    };
+  }
+}
+</script>
+</body>
+</html>

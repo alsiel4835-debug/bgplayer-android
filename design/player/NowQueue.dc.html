@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>改善A 太いバーと次の曲</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+.spin{animation:spin 1.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center; padding: 18px 20px 0; font-size: 13px; color: #A8A2AD">
+    <span>いま再生中 · 3 / 12</span><span style="border: 1px solid #3A3640; border-radius: 14px; padding: 4px 10px">すべての曲</span>
+  </div>
+  <div style="display: grid; place-items: center; margin-top: 22px">
+    <div class="spin" style="animation-play-state: {{spinState}}; position: relative; width: 300px; height: 300px; border-radius: 50%; background: repeating-radial-gradient(circle, #121114 0 2px, #1D1B21 2px 4px); box-shadow: 0 18px 40px rgba(0,0,0,0.5)">
+      <span style="position: absolute; left: 96px; top: 96px; width: 108px; height: 108px; border-radius: 50%; overflow: hidden; background: #24324F"><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: #F4EFDC"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: #3A5A8A"></span></span>
+      <span style="position: absolute; left: 145px; top: 145px; width: 10px; height: 10px; border-radius: 50%; background: #101012"></span>
+    </div>
+  </div>
+  <div style="padding: 24px 24px 0">
+    <div style="font-size: 26px; font-weight: 900">Nocturne Op.9 No.2</div>
+    <div style="font-size: 15px; color: #A8A2AD; margin-top: 2px">ショパン</div>
+  </div>
+  <div style="padding: 18px 24px 0">
+    <div style="position: relative; height: 12px; border-radius: 6px; background: #3A3640" role="img" aria-label="2分7秒 / 4分30秒">
+      <div style="width: 47%; height: 12px; border-radius: 6px; background: #FF4F2E"></div>
+      <div style="position: absolute; left: 47%; top: -6px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #F2EFE9; box-shadow: 0 2px 6px rgba(0,0,0,0.4)"></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 13px; color: #A8A2AD; margin-top: 8px"><span>2:07</span><span>4:30</span></div>
+  </div>
+  <div style="display: flex; align-items: center; justify-content: space-around; padding: 10px 20px 0">
+    <button aria-label="前の曲" style="width: 56px; height: 56px; border: 0; background: none; color: #F2EFE9; display: grid; place-items: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M5 5h2.5v14H5zM19 5L9 12l10 7z"></path></svg></button>
+    <button onClick="{{toggle}}" aria-label="{{playLabel}}" style="width: 84px; height: 84px; border-radius: 50%; border: 0; background: #FF4F2E; color: #17161A; display: grid; place-items: center">
+      <sc-if value="{{playing}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"></path></svg></sc-if>
+      <sc-if value="{{paused}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"></path></svg></sc-if>
+    </button>
+    <button aria-label="次の曲" style="width: 56px; height: 56px; border: 0; background: none; color: #F2EFE9; display: grid; place-items: center"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 5H19v14h-2.5zM5 5l10 7-10 7z"></path></svg></button>
+  </div>
+  <div style="flex-grow: 1"></div>
+
+  <button onClick="{{openQ}}" style="margin: 0 12px 12px; border: 0; border-radius: 18px; background: #24222A; color: #F2EFE9; display: flex; align-items: center; gap: 12px; padding: 8px 14px 12px; text-align: left; flex-direction: column">
+    <span style="width: 40px; height: 4px; border-radius: 2px; background: #4A4650"></span>
+    <span style="display: flex; align-items: center; gap: 12px; width: 100%">
+      <span style="font-size: 12px; color: #A8A2AD; flex: none">次の曲</span>
+      <span style="position: relative; flex: none; width: 36px; height: 36px; border-radius: 7px; overflow: hidden; background: #FFE3A3"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: #FF6B4A"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: #E0A43A"></span></span>
+      <span style="flex-grow: 1; font-size: 14px; font-weight: 700">The Entertainer</span>
+      <span style="font-size: 12px; color: #A8A2AD">上にスワイプ</span>
+    </span>
+  </button>
+
+  <sc-if value="{{q}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 52%; background: #24222A; border-radius: 26px 26px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,0.5); padding: 10px 12px 0; box-sizing: border-box">
+      <button onClick="{{closeQ}}" aria-label="次の曲の一覧を閉じる" style="display: block; margin: 0 auto 6px; width: 60px; height: 24px; border: 0; background: none; padding: 0"><span style="display: block; width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: #4A4650"></span></button>
+      <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 8px 8px"><span style="font-size: 17px; font-weight: 900">次に流れる曲</span><span style="font-size: 12px; color: #A8A2AD">長押しで並べ替え</span></div>
+      <sc-for list="{{queue}}" as="s" hint-placeholder-count="5">
+        <div style="display: flex; align-items: center; gap: 12px; padding: 7px 8px; min-height: 52px">
+          <span style="position: relative; flex: none; width: 40px; height: 40px; border-radius: 8px; overflow: hidden; background: {{s.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{s.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{s.sea}}"></span></span>
+          <span style="flex-grow: 1; min-width: 0"><span style="display: block; font-size: 15px; font-weight: 700">{{s.title}}</span><span style="font-size: 12px; color: #A8A2AD">{{s.artist}}</span></span>
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A8A2AD" stroke-width="2" stroke-linecap="round"><path d="M5 9h14M5 15h14"></path></svg>
+        </div>
+      </sc-for>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { playing: true, q: false }; }
+  renderVals() {
+    const st = this.state;
+    const P = [['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5'],['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2']];
+    const T = [['The Entertainer','ジョプリン'],['Air on the G String','バッハ'],['Für Elise','ベートーヴェン'],['Gnossienne No.1','サティ'],['Arabesque No.1','ドビュッシー']];
+    return {
+      playing: st.playing, paused: !st.playing,
+      playLabel: st.playing ? '一時停止' : '再生',
+      spinState: st.playing ? 'running' : 'paused',
+      toggle: () => this.setState({ playing: !st.playing }),
+      q: st.q,
+      openQ: () => this.setState({ q: true }),
+      closeQ: () => this.setState({ q: false }),
+      queue: T.map((t, i) => ({ title: t[0], artist: t[1], sky: P[i][0], sun: P[i][1], sea: P[i][2] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

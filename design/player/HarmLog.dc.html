@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案G 記録に曲を残す</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden">
+  <div style="font-size: 22px; font-weight: 900">今日の記録</div>
+  <div style="display: flex; gap: 10px; margin-top: 12px">
+    <div style="flex: 1; background: #1F1D23; border-radius: 14px; padding: 10px 12px"><div style="font-size: 12px; color: #A8A2AD">作業</div><div style="font-size: 22px; font-weight: 900">5セット</div></div>
+    <div style="flex: 1; background: #1F1D23; border-radius: 14px; padding: 10px 12px"><div style="font-size: 12px; color: #A8A2AD">集中した時間</div><div style="font-size: 22px; font-weight: 900">2:05</div></div>
+    <div style="flex: 1; background: #1F1D23; border-radius: 14px; padding: 10px 12px"><div style="font-size: 12px; color: #A8A2AD">流れた曲</div><div style="font-size: 22px; font-weight: 900">29曲</div></div>
+  </div>
+
+  <div style="font-size: 13px; font-weight: 700; color: #CFC9D3; margin-top: 20px">時間の帯（押すとその時間の曲）</div>
+  <div style="position: relative; height: 64px; margin-top: 10px">
+    <sc-for list="{{blocks}}" as="b" hint-placeholder-count="9">
+      <button onClick="{{b.pick}}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.x}}px; top: {{b.y}}px; width: {{b.w}}px; height: {{b.h}}px; border: {{b.bd}}; border-radius: 6px; padding: 0; background: {{b.c}}"></button>
+    </sc-for>
+    <div style="position: absolute; left: 0; top: 48px; font-size: 11px; color: #8E8894">9:00</div>
+    <div style="position: absolute; left: 80px; top: 48px; font-size: 11px; color: #8E8894">10:00</div>
+    <div style="position: absolute; left: 167px; top: 48px; font-size: 11px; color: #8E8894">11:00</div>
+    <div style="position: absolute; left: 255px; top: 48px; font-size: 11px; color: #8E8894">12:00</div>
+  </div>
+
+  <div style="margin-top: 10px; background: #1F1D23; border-radius: 18px; padding: 12px 10px 8px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 0 6px 6px">
+      <span style="font-size: 15px; font-weight: 900">{{selName}}</span>
+      <span style="font-size: 12px; color: #A8A2AD">{{selTime}}</span>
+    </div>
+    <sc-for list="{{songs}}" as="s" hint-placeholder-count="6">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 5px 6px">
+        <span style="position: relative; flex: none; width: 34px; height: 34px; border-radius: 7px; overflow: hidden; background: {{s.sky}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{s.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{s.sea}}"></span></span>
+        <span style="flex-grow: 1; min-width: 0; font-size: 14px; font-weight: 700; color: {{s.tc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{s.title}}</span>
+        <span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: {{s.tagBg}}; color: {{s.tagFg}}">{{s.tag}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: #2A2318; color: #F4D9A6; font-size: 13px; line-height: 1.5; display: flex; gap: 10px; align-items: center">
+    <span style="flex-grow: 1">作業中に「Moonlight Sonata」を3回スキップしています。集中用から外しますか？</span>
+    <span style="flex: none; font-weight: 900; padding: 6px 12px; border-radius: 14px; background: #F4D9A6; color: #2A2318">外す</span>
+  </div>
+
+  <div style="font-size: 13px; font-weight: 700; color: #CFC9D3; margin-top: 16px">集中できた曲 ベスト3</div>
+  <sc-for list="{{top}}" as="t" hint-placeholder-count="3">
+    <div style="display: flex; align-items: center; gap: 10px; margin-top: 8px">
+      <span style="width: 16px; font-size: 14px; font-weight: 900; color: #FF4F2E">{{t.no}}</span>
+      <span style="width: 150px; font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+      <span style="flex-grow: 1; height: 8px; border-radius: 4px; background: #2A2830"><span style="display: block; width: {{t.w}}%; height: 8px; border-radius: 4px; background: #FF4F2E"></span></span>
+      <span style="width: 30px; text-align: right; font-size: 12px; color: #A8A2AD">{{t.n}}回</span>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { sel: 4 }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const N = ['Gymnopédie No.1','Clair de Lune','Nocturne Op.9 No.2','The Entertainer','Air on the G String','Für Elise','Gnossienne No.1','Arabesque No.1','Moonlight Sonata','Canon in D'];
+    const X = min => Math.round((min - 540) / 240 * 350);
+    const fmtT = m => Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0');
+    const B = [
+      ['w', 550, 575, [0, 1, 2, 3, 6]], ['s', 575, 580, [5]], ['w', 580, 605, [7, 4, 8, 9, 0]], ['s', 605, 610, [5]],
+      ['w', 610, 635, [1, 2, 8, 6, 3, 7]], ['s', 635, 640, [5]], ['w', 640, 665, [4, 0, 8, 1, 2]], ['l', 665, 680, [5, 3, 9]], ['w', 690, 715, [6, 7, 2, 0, 1]]
+    ];
+    const sel = this.state.sel;
+    let wn = 0;
+    const blocks = B.map((b, i) => {
+      if (b[0] === 'w') wn++;
+      const on = i === sel;
+      const h = b[0] === 'w' ? 40 : 24;
+      return {
+        x: X(b[1]), w: Math.max(6, X(b[2]) - X(b[1]) - 2), y: 40 - h, h: h,
+        c: b[0] === 'w' ? '#FF4F2E' : (b[0] === 's' ? '#3FBFA8' : '#7AA8FF'),
+        bd: on ? '2px solid #F2EFE9' : '0',
+        aria: (b[0] === 'w' ? '作業 ' + wn : '休憩') + ' ' + fmtT(b[1]),
+        num: wn,
+        pick: () => this.setState({ sel: i })
+      };
+    });
+    const b = B[sel];
+    const kind = b[0] === 'w' ? blocks[sel].num + 'セット目の作業' : (b[0] === 's' ? '短い休憩' : '長い休憩');
+    const skipped = b[3].indexOf(8);
+    return {
+      blocks: blocks,
+      selName: kind + 'で流れた曲',
+      selTime: fmtT(b[1]) + '–' + fmtT(b[2]),
+      songs: b[3].map((k, j) => ({
+        title: N[k], sky: P[k % 6][0], sun: P[k % 6][1], sea: P[k % 6][2],
+        tag: k === 8 ? 'スキップ' : (j === b[3].length - 1 && b[0] === 'w' ? '途中で休憩' : '最後まで'),
+        tagBg: k === 8 ? '#3A2A1A' : '#26242B',
+        tagFg: k === 8 ? '#F4B860' : '#A8A2AD',
+        tc: k === 8 ? '#8E8894' : '#F2EFE9'
+      })),
+      top: [['Gymnopédie No.1', 5], ['Nocturne Op.9 No.2', 4], ['Clair de Lune', 4]].map((t, i) => ({ no: i + 1, title: t[0], n: t[1], w: t[1] * 18 }))
+    };
+  }
+}
+</script>
+</body>
+</html>

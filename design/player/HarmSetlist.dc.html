@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案F 今日のセットリスト</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden">
+  <div style="background: #F2EDE3; color: #1E1B22; border-radius: 18px; padding: 18px 18px 12px; position: relative">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <span style="font-size: 12px; font-weight: 700; letter-spacing: 2px; color: #8A6F5A">TODAY'S SET</span>
+      <span style="font-size: 12px; color: #8A6F5A">12月29日（火）</span>
+    </div>
+    <div style="font-size: 26px; font-weight: 900; margin-top: 4px">今日のセットリスト</div>
+    <div style="font-size: 13px; color: #5D5560; margin-top: 2px">4セット · 約2時間 · 曲を途中で切らずに25分前後で組みました</div>
+    <div style="border-top: 2px dashed #CFC4B3; margin: 12px -18px 4px"></div>
+
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+      <div style="display: flex; gap: 10px; padding: {{r.pad}}; border-bottom: 1px solid {{r.line}}">
+        <span style="flex: none; width: 46px; font-size: 12px; font-weight: 900; color: {{r.c}}; padding-top: 2px">{{r.tag}}</span>
+        <span style="flex-grow: 1; min-width: 0">
+          <span style="display: flex; justify-content: space-between; align-items: baseline">
+            <span style="font-size: 14px; font-weight: 700">{{r.name}}</span>
+            <span style="font-size: 12px; color: #5D5560">{{r.len}}</span>
+          </span>
+          <span style="display: block; font-size: 12px; color: #5D5560; line-height: 1.45; margin-top: 1px">{{r.songs}}</span>
+        </span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; line-height: 1.6; margin-bottom: 12px">作業は「集中用」、休憩は「お気に入り」から選びます。<br>始める前に流れが全部見えるので安心</div>
+  <div style="display: flex; gap: 10px">
+    <button onClick="{{reshuffle}}" style="flex: 1; height: 52px; border-radius: 26px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 14px; font-weight: 700">組み直す</button>
+    <button style="flex: 1.6; height: 52px; border-radius: 26px; border: 0; background: #FF4F2E; color: #17161A; font-size: 15px; font-weight: 900">このセットで始める</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { seed: 3 }; }
+  renderVals() {
+    const work = [['Gymnopédie No.1', 212], ['Clair de Lune', 302], ['Nocturne Op.9 No.2', 270], ['The Entertainer', 238], ['Air on the G String', 312], ['Gnossienne No.1', 220], ['Arabesque No.1', 260], ['Canon in D', 292], ['Raindrop Prelude', 336], ['Moonlight Sonata', 365], ['Rêverie', 285], ['Pavane', 380]];
+    const rest = [['Für Elise', 175], ['Maple Leaf Rag', 190], ['Minuet in G', 110], ['Träumerei', 160], ['白鳥', 185]];
+    const fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+    let x = this.state.seed * 9301 + 49297;
+    const rnd = () => { x = (x * 9301 + 49297) % 233280; return x / 233280; };
+    const shuf = a => { const b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = b[i]; b[i] = b[j]; b[j] = t; } return b; };
+    let pool = shuf(work), rp = shuf(rest);
+    const rows = [];
+    const pickWork = () => {
+      if (pool.length < 7) pool = pool.concat(shuf(work));
+      const out = []; let t = 0;
+      while (t < 1440) {
+        const j = pool.findIndex(s => t + s[1] <= 1560);
+        if (j < 0) break;
+        const s = pool.splice(j, 1)[0]; out.push(s); t += s[1];
+      }
+      return { out: out, t: t };
+    };
+    for (let n = 1; n <= 4; n++) {
+      const w = pickWork();
+      rows.push({ tag: 'SET ' + n, name: '作業 · ' + w.out.length + '曲', len: fmt(w.t), songs: w.out.map(s => s[0]).join(' / '), c: '#C23A22', pad: '9px 0', line: '#E2D8C8' });
+      if (n < 4) {
+        const r = rp.shift(); rp.push(r);
+        rows.push({ tag: '休憩', name: r[0], len: fmt(r[1]), songs: '', c: '#1F7A69', pad: '7px 0', line: '#E2D8C8' });
+      } else {
+        rows.push({ tag: '長休憩', name: rp[0][0] + ' ほか2曲', len: '15:00', songs: '', c: '#2F5DB8', pad: '7px 0 2px', line: 'transparent' });
+      }
+    }
+    return { rows: rows, reshuffle: () => this.setState({ seed: this.state.seed + 1 }) };
+  }
+}
+</script>
+</body>
+</html>

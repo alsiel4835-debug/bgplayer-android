@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>シティポップ（横）</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 844px; height: 390px; box-sizing: border-box; padding: 24px 32px 24px 24px; background: #ffe6d8; color: #2c2350; font-family: 'M PLUS Rounded 1c', sans-serif; display: flex; gap: 32px">
+  <div style="width: 342px; height: 342px; flex: none; border-radius: 20px; overflow: hidden; position: relative; background: #ffb7a1" role="img" aria-label="ジャケット：しま模様の夕日とヤシの木と海辺のビル">
+    <div style="position: absolute; left: 0; top: 0; width: 342px; height: 120px; background: #ffd1a8"></div>
+    <div style="position: absolute; left: 86px; top: 50px; width: 170px; height: 170px; border-radius: 50%; background: {{pink}}; overflow: hidden">
+      <div style="position: absolute; left: 0; top: 104px; width: 170px; height: 8px; background: #ffb7a1"></div>
+      <div style="position: absolute; left: 0; top: 122px; width: 170px; height: 10px; background: #ffb7a1"></div>
+      <div style="position: absolute; left: 0; top: 142px; width: 170px; height: 12px; background: #ffb7a1"></div>
+    </div>
+    <div style="position: absolute; left: 22px; top: 150px; width: 44px; height: 70px; background: #7a5ea8"></div>
+    <div style="position: absolute; left: 70px; top: 128px; width: 30px; height: 92px; background: #8d73b8"></div>
+    <div style="position: absolute; left: 260px; top: 140px; width: 56px; height: 80px; background: #7a5ea8"></div>
+    <div style="position: absolute; left: 0; top: 220px; width: 342px; height: 122px; background: #4fc4c8"></div>
+    <div style="position: absolute; left: 0; top: 248px; width: 342px; height: 6px; background: #8ee0dc"></div>
+    <div style="position: absolute; left: 40px; top: 282px; width: 260px; height: 6px; background: #8ee0dc"></div>
+    <svg aria-hidden="true" width="342" height="342" viewBox="0 0 342 342" style="position: absolute; inset: 0">
+      <path d="M296 342 C292 290 290 250 300 200" stroke="#2c2350" stroke-width="7" fill="none" stroke-linecap="round"/>
+      <path d="M300 200 C280 186 258 188 240 200 M300 200 C312 180 332 176 342 182 M300 200 C290 178 292 160 304 148 M300 200 C320 196 336 206 342 222 M300 200 C276 204 262 220 258 236" stroke="#2c2350" stroke-width="6" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+
+  <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px">
+    <div style="display: flex; justify-content: space-between; align-items: center">
+      <span style="font-size: 20px; font-weight: 800">Night Drive <span style="color: #c2185b">FM</span></span>
+      <span style="font-size: 12px; background: #2c2350; color: #ffe6d8; border-radius: 999px; padding: 5px 12px">ON AIR</span>
+    </div>
+    <div>
+      <h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.15">The Entertainer</h1>
+      <p style="margin: 6px 0 0; font-size: 15px; color: #6b5a8f">スコット・ジョプリン · 1902</p>
+    </div>
+    <div>
+      <div style="height: 10px; border-radius: 5px; background: #ffc9b5; overflow: hidden"><div style="width: 45%; height: 100%; border-radius: 5px; background: {{pink}}"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 13px; margin-top: 8px; color: #6b5a8f; font-variant-numeric: tabular-nums"><span>1:46</span><span>3:58</span></div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 20px">
+      <button aria-label="前の曲" style="width: 60px; height: 60px; border: 0; border-radius: 50%; background: #ffffff; color: #2c2350; display: grid; place-items: center; box-shadow: 0 7px 0 #ffc9b5"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button aria-label="一時停止" style="width: 80px; height: 80px; border: 0; border-radius: 50%; background: #2c2350; color: #ffe6d8; display: grid; place-items: center; box-shadow: 0 7px 0 {{pink}}"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
+      <button aria-label="次の曲" style="width: 60px; height: 60px; border: 0; border-radius: 50%; background: #ffffff; color: #2c2350; display: grid; place-items: center; box-shadow: 0 7px 0 #ffc9b5"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; font-size: 12px; justify-content: flex-end; max-width: 150px">
+        <span style="background: #ffffff; border-radius: 999px; padding: 6px 12px">#ドライブ</span>
+        <span style="background: #ffffff; border-radius: 999px; padding: 6px 12px">#夕暮れ</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"pink":{"editor":"color","default":"#ff5d8f","options":["#ff5d8f","#ff8c42","#7a5ea8","#2bb3b1"]},"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { pink: this.props.pink ?? '#ff5d8f' };
+  }
+}
+</script>
+</body>
+</html>

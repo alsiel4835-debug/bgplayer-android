@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>案A 曲で数えるタイマー</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #17161A; color: #F2EFE9; font-family: 'Zen Kaku Gothic New', sans-serif; display: flex; flex-direction: column; padding: 22px 20px 20px; overflow: hidden">
+  <div style="display: flex; justify-content: space-between; align-items: center">
+    <span style="font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: #3A1F1A; color: #FF8A70">作業 1 / 4</span>
+    <span style="font-size: 12px; color: #A8A2AD">時間ではなく曲で数える</span>
+  </div>
+
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 22px">
+    <div>
+      <div style="display: flex; align-items: baseline; gap: 6px">
+        <span style="font-size: 20px; font-weight: 700">{{lead}}</span>
+        <span style="font-size: 96px; font-weight: 900; line-height: 1">{{left}}</span>
+        <span style="font-size: 20px; font-weight: 700">{{unit}}</span>
+      </div>
+      <div style="font-size: 13px; color: #CFC9D3; margin-top: 8px">{{sub}}</div>
+    </div>
+    <span style="position: relative; flex: none; width: 112px; height: 112px; border-radius: 14px; overflow: hidden; background: {{cur.sky}}; box-shadow: 0 12px 26px rgba(0,0,0,0.45)"><span style="position: absolute; left: 30%; top: 14%; width: 40%; height: 40%; border-radius: 50%; background: {{cur.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{cur.sea}}"></span></span>
+  </div>
+
+  <div style="display: flex; gap: 3px; height: 18px; margin-top: 24px">
+    <sc-for list="{{segs}}" as="g" hint-placeholder-count="6">
+      <span style="flex-grow: {{g.len}}; flex-basis: 0; border-radius: 5px; background: {{g.bg}}"></span>
+    </sc-for>
+  </div>
+  <div style="display: flex; justify-content: space-between; font-size: 12px; color: #A8A2AD; margin-top: 8px">
+    <span>1曲ずつ区切りが入ったバー</span>
+    <span>合計 {{total}}</span>
+  </div>
+
+  <div style="flex-grow: 1; min-height: 0; margin-top: 16px; background: #1F1D23; border-radius: 18px; padding: 8px 8px; overflow: hidden">
+    <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+      <div style="display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 10px; background: {{r.bg}}; min-height: 40px">
+        <span style="width: 18px; text-align: center; font-size: 13px; color: {{r.mc}}">{{r.mark}}</span>
+        <span style="position: relative; flex: none; width: 34px; height: 34px; border-radius: 7px; overflow: hidden; background: {{r.sky}}; opacity: {{r.op}}"><span style="position: absolute; left: 28%; top: 16%; width: 44%; height: 44%; border-radius: 50%; background: {{r.sun}}"></span><span style="position: absolute; left: 0; right: 0; bottom: 0; height: 36%; background: {{r.sea}}"></span></span>
+        <span style="flex-grow: 1; min-width: 0; font-size: 14px; font-weight: 700; color: {{r.tc}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span>
+        <span style="font-size: 12px; color: #A8A2AD">{{r.lenTxt}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; gap: 10px; margin-top: 14px">
+    <button onClick="{{minus}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 14px; font-weight: 700">− 1曲</button>
+    <button onClick="{{plus}}" style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid #4A4650; background: none; color: #F2EFE9; font-size: 14px; font-weight: 700">＋ 1曲</button>
+    <button onClick="{{next}}" style="flex: 1.6; height: 48px; border-radius: 24px; border: 0; background: #FF4F2E; color: #17161A; font-size: 14px; font-weight: 900">{{nextLabel}}</button>
+  </div>
+  <div style="font-size: 12px; color: #A8A2AD; text-align: center; margin-top: 10px">休憩は必ず曲の切れ目で始まるので、途中で切れません</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { k: 6, done: 2 }; }
+  renderVals() {
+    const P = [['#F6C89A','#FF8A5C','#1D8A8F'],['#E8D5F2','#B98EE8','#5F6FC2'],['#24324F','#F4EFDC','#3A5A8A'],['#FFE3A3','#FF6B4A','#E0A43A'],['#D9F0E3','#F2A7B8','#4FA77C'],['#FDE2E4','#E5577A','#8F6BB5']];
+    const T = [['Gymnopédie No.1',212],['Clair de Lune',302],['Nocturne Op.9 No.2',270],['The Entertainer',238],['Air on the G String',312],['Für Elise',175],['Gnossienne No.1',220],['Arabesque No.1',260]];
+    const fmt = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+    const S = T.map((t, i) => ({ title: t[0], len: t[1], sky: P[i % 6][0], sun: P[i % 6][1], sea: P[i % 6][2] }));
+    const k = this.state.k, done = this.state.done;
+    const set = S.slice(0, k);
+    const total = set.reduce((a, s) => a + s.len, 0);
+    const fin = done >= k;
+    const cur = set[Math.min(done, k - 1)];
+    let rest = 0;
+    set.forEach((s, i) => { if (i > done) rest += s.len; if (i === done) rest += s.len * 0.6; });
+    return {
+      cur: cur,
+      lead: fin ? '' : 'あと',
+      left: fin ? '休憩' : String(k - done),
+      unit: fin ? 'です' : '曲',
+      sub: fin ? 'キリよく曲が終わりました。休憩の曲に切り替わります' : '約 ' + fmt(rest) + ' · 今の曲は ' + cur.title,
+      total: fmt(total),
+      segs: set.map((s, i) => ({ len: s.len, bg: i < done ? s.sun : (i === done && !fin ? 'linear-gradient(90deg,' + s.sun + ' 40%, rgba(255,255,255,0.16) 40%)' : 'rgba(255,255,255,0.16)') })),
+      rows: set.map((s, i) => Object.assign({}, s, {
+        lenTxt: fmt(s.len),
+        mark: i < done ? '✓' : (i === done && !fin ? '♪' : String(i + 1)),
+        mc: i < done ? '#7FD3B0' : (i === done ? '#FF4F2E' : '#A8A2AD'),
+        tc: i < done ? '#8E8894' : (i === done ? '#FF4F2E' : '#F2EFE9'),
+        bg: i === done && !fin ? '#2C2930' : 'transparent',
+        op: i < done ? 0.5 : 1
+      })),
+      nextLabel: fin ? 'もう一度' : '次の曲へ（試す）',
+      next: () => this.setState(fin ? { done: 0 } : { done: done + 1 }),
+      plus: () => this.setState({ k: Math.min(8, k + 1) }),
+      minus: () => this.setState({ k: Math.max(Math.max(3, done + 1), k - 1) })
+    };
+  }
+}
+</script>
+</body>
+</html>
