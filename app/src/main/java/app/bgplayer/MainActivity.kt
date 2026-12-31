@@ -99,6 +99,7 @@ open class MainActivity : ControllerActivity() {
     // 再生中タブの部品
     private var turntable: TurntableView? = null
     private var jacketArt: ImageView? = null
+    private var wholeBox: SquareBox? = null // ジャケットを切らずに、元の比率のまま出す枠
     private var nowTitle: TextView? = null
     private var nowArtist: TextView? = null
     private var nowPos: TextView? = null
@@ -430,7 +431,7 @@ open class MainActivity : ControllerActivity() {
     }
 
     private fun clearRefs() {
-        turntable = null; jacketArt = null; overBg = null; nowTitle = null; nowArtist = null; nowPos = null; nowChip = null
+        turntable = null; jacketArt = null; wholeBox = null; overBg = null; nowTitle = null; nowArtist = null; nowPos = null; nowChip = null
         seek = null; tCur = null; tDur = null; playBtn = null; shufBtn = null; repBtn = null
         nextRow = null; nextTitle = null; nextLen = null
         nowTimer = null; nowTimerIcon = null; nowTimerText = null; nowTimerBtn = null
@@ -680,6 +681,8 @@ open class MainActivity : ControllerActivity() {
         }
         jacketArt = art
         val square = SquareBox(this).apply { addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)) }
+        // タイマーなしの横向き：正方形に切らず、画像の全体を見せる（余白は板の色）
+        if (musicOnly && land) wholeBox = square
         // 再生の段：やわらかい丸い板のボタン
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fun pillBtn(desc: String, onClick: () -> Unit) = ImageView(this).apply {
@@ -1545,7 +1548,11 @@ open class MainActivity : ControllerActivity() {
             } else f.fallback = null
             f.art = a
         }
-        jacketArt?.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 600))
+        jacketArt?.let { iv ->
+            val b = a ?: Art.scene(sceneIndex(artSeed), 600)
+            iv.setImageBitmap(b)
+            wholeBox?.aspect = b.width.toFloat() / b.height
+        }
         if (ui.jacket) {
             miniArt.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 128))
         } else {

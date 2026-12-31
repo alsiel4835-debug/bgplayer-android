@@ -146,8 +146,16 @@ class SquareImage(context: Context) : android.widget.ImageView(context) {
     }
 }
 
-/** 子どもを「縦横の短い方」に合わせた正方形にして、真ん中に置く */
+/** 子どもを「縦横の短い方」に合わせた正方形にして、真ん中に置く（aspect を変えると、その比率で枠に収まる最大の大きさにする） */
 class SquareBox(context: Context) : FrameLayout(context) {
+    /** 子どもの横÷縦。1 なら正方形 */
+    var aspect = 1f
+        set(v) {
+            if (v == field || v <= 0f) return
+            field = v
+            requestLayout()
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val h = MeasureSpec.getSize(heightMeasureSpec)
@@ -156,8 +164,15 @@ class SquareBox(context: Context) : FrameLayout(context) {
             h == 0 -> w
             else -> min(w, h)
         }
-        val spec = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)
-        for (i in 0 until childCount) getChildAt(i).measure(spec, spec)
+        var cw = side
+        var ch = side
+        if (aspect != 1f && w > 0 && h > 0) {
+            cw = min(w, (h * aspect).toInt()).coerceAtLeast(1)
+            ch = min(h, (w / aspect).toInt()).coerceAtLeast(1)
+        }
+        val ws = MeasureSpec.makeMeasureSpec(cw, MeasureSpec.EXACTLY)
+        val hs = MeasureSpec.makeMeasureSpec(ch, MeasureSpec.EXACTLY)
+        for (i in 0 until childCount) getChildAt(i).measure(ws, hs)
         setMeasuredDimension(if (w == 0) side else w, if (h == 0) side else h)
     }
 }
