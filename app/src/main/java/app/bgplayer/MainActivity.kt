@@ -51,6 +51,12 @@ open class MainActivity : ControllerActivity() {
     protected open fun leaveLock() {}
     /** ロック画面版で「タイマーを表示する」がオフのとき：タイマーを出さず、ボタンは曲だけを動かす */
     private val musicOnly get() = lockMode && !Prefs.timerOn(this)
+    /** 再生ボタンと絵が曲だけを動かすか（タイマーを使わないとき、または開発用の「別々に動く」） */
+    private val playsMusicOnly get() = musicOnly || Lab.separate(this)
+    private fun linkRunning(): Boolean {
+        Pomodoro.load(this)
+        return if (playsMusicOnly) controller?.isPlaying == true else Pomodoro.running
+    }
     private fun nowStyle() = if (lockMode) "split" else Prefs.comboStyle(this)
 
     private enum class Tab(val label: String, val icon: Icon) {
@@ -181,6 +187,10 @@ open class MainActivity : ControllerActivity() {
     private var art: Bitmap? = null
     private var artSeed = ""
     private var shownPic: Scenery? = null
+    private var jacketColor: Int? = null
+    private var jacketColorKey: Int? = null
+    private var labOpen = false
+    private var labScroll = 0
 
     private val main = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { load() }
@@ -208,6 +218,7 @@ open class MainActivity : ControllerActivity() {
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             songsMode = s.getInt("songsMode", 0)
+            labOpen = s.getBoolean("lab", false)
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
             curListId = s.getLong("list", -1L)
             query = s.getString("q", "") ?: ""
@@ -244,6 +255,7 @@ open class MainActivity : ControllerActivity() {
         outState.putLong("list", curListId)
         outState.putString("q", query)
         outState.putInt("songsMode", songsMode)
+        outState.putBoolean("lab", labOpen)
     }
 
     override fun onStart() {
@@ -373,6 +385,7 @@ open class MainActivity : ControllerActivity() {
                 contentDescription = t.label
                 setOnClickListener {
                     if (t == Tab.SONGS && tab == Tab.SONGS) ls = LS.HOME
+                    labOpen = false
                     showTab(t)
                     setBarShown(false)
                 }
@@ -405,7 +418,7 @@ open class MainActivity : ControllerActivity() {
             Tab.NOW -> if (timerOn) buildCombo() else buildNow()
             Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
             Tab.TIMER -> buildTimer()
-            Tab.SETTINGS -> buildSettings()
+            Tab.SETTINGS -> if (labOpen) buildLab() else buildSettings()
         }
         body.addView(v, FrameLayout.LayoutParams(MATCH, MATCH))
         applyEdge()
@@ -443,6 +456,11 @@ open class MainActivity : ControllerActivity() {
         if (tab == Tab.SONGS && songsMode == 1 && ls != LS.HOME) {
             ls = if (ls == LS.PICK && findList(curListId) != null) LS.DETAIL else LS.HOME
             showLists()
+            return
+        }
+        if (tab == Tab.SETTINGS && labOpen) {
+            labOpen = false
+            showTab(Tab.SETTINGS)
             return
         }
         if (tab != Tab.NOW) {
@@ -639,7 +657,7 @@ open class MainActivity : ControllerActivity() {
      */
     private fun buildSplit(): View {
         val pick = Prefs.bodyColor(this)
-        splitAuto = pick < 0
+        splitAuto = pick < 0 || Lab.COLOR.get(this) == "jacket"
         val card = LinearLayout(this).apply {
             orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             setPadding(px(18f), px(18f), px(18f), px(18f))
@@ -684,7 +702,7 @@ open class MainActivity : ControllerActivity() {
             minHeight = px(48f)
             gravity = Gravity.CENTER_VERTICAL
             background = pressable(null, pxf(10f))
-            if (!lockMode) setOnClickListener { showTab(Tab.TIMER) }
+            timeTap(this)
         }
         val splitSeek = seekRow(Color.WHITE, 0x40FFFFFF, Color.WHITE)
         val ticks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
@@ -767,11 +785,17 @@ open class MainActivity : ControllerActivity() {
     }
 
     /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
-    /** 板の色を決める順番：プレイリストの絵の色 → 設定で選んだ色 → ジャケットの色（狭い範囲の指定が勝つ） */
-    private fun splitColor(): Int = currentPic()?.tint?.glow
-        ?: bodies.getOrNull(Prefs.bodyColor(this))?.second
-        ?: lastTint?.glow
-        ?: 0xFF3A3840.toInt()
+    /** 板の色を決める順番。ふだんは プレイリストの絵の色 → 設定で選んだ色 → ジャケットの色（開発用で変えられる） */
+    private fun splitColor(): Int {
+        val scene = currentPic()?.tint?.glow
+        val picked = bodies.getOrNull(Prefs.bodyColor(this))?.second
+        val jacket = if (scene != null) jacketColor else null
+        return when (Lab.COLOR.get(this)) {
+            "pick" -> picked ?: scene
+            "jacket" -> jacket
+            else -> scene ?: picked
+        } ?: lastTint?.glow ?: 0xFF3A3840.toInt()
+    }
 
     private fun applySplitBody(body: Int) {
         val card = splitCard ?: return
@@ -815,7 +839,7 @@ open class MainActivity : ControllerActivity() {
             ellipsize = TextUtils.TruncateAt.END
             setPadding(px(6f), 0, px(6f), 0)
             background = pressable(null, pxf(12f))
-            setOnClickListener { showTab(Tab.TIMER) }
+            timeTap(this)
         }
         bar.addView(fuseInfo, lin(0, WRAP, 1f))
         val chipBg = if (tapeLand) 0x33FFFFFF else tCard()
@@ -833,7 +857,7 @@ open class MainActivity : ControllerActivity() {
             else -> RingFuseView(this)
         }
         pic.contentDescription = "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止"
-        pic.setOnClickListener { timerToggle() }
+        pic.setOnClickListener { linkToggle() }
         pic.active = true
         fuseView = pic
 
@@ -890,7 +914,7 @@ open class MainActivity : ControllerActivity() {
                     setMargins(px(80f), 0, px(22f), px(6f))
                 })
                 tapeParts = listOf(bar, info)
-                pic.setOnClickListener { if (tapeBare) showTapeControls(true) else timerToggle() }
+                pic.setOnClickListener { if (tapeBare) showTapeControls(true) else linkToggle() }
                 showTapeControls(false, animate = false)
             }
             land -> LinearLayout(this).apply {
@@ -996,7 +1020,7 @@ open class MainActivity : ControllerActivity() {
     private fun roundKeys(): View {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         row.addView(iconBtn(Icon.PREV, ui.ink, 48f, 13f, "前の曲") { skipPrev() })
-        linkBtn = iconBtn(Icon.PLAY, ui.onAccent, 60f, 17f, "タイマーと曲を開始") { timerToggle() }.apply {
+        linkBtn = iconBtn(Icon.PLAY, ui.onAccent, 60f, 17f, "タイマーと曲を開始") { linkToggle() }.apply {
             background = pressableOval(oval(ui.accent))
         }
         linkIcon = ui.onAccent
@@ -1019,9 +1043,9 @@ open class MainActivity : ControllerActivity() {
         }
         val keys = listOf(
             key("◀◀", "前の曲") { skipPrev() },
-            key("PLAY", "タイマーと曲を開始") { Pomodoro.load(this); if (!Pomodoro.running) timerToggle() },
+            key("PLAY", "タイマーと曲を開始") { if (!linkRunning()) linkToggle() },
             key("▶▶", "次の曲") { skipNext() },
-            key("STOP", "タイマーと曲を止める") { Pomodoro.load(this); if (Pomodoro.running) timerToggle() }
+            key("STOP", "タイマーと曲を止める") { if (linkRunning()) linkToggle() }
         )
         keys.forEachIndexed { i, k ->
             row.addView(k, lin(0, px(heightDp), 1f).apply { if (i > 0) marginStart = px(6f) })
@@ -1054,11 +1078,11 @@ open class MainActivity : ControllerActivity() {
             }
         }
         row.addView(sq(Icon.PREV, "", "前の曲", false) { skipPrev() }, lin(0, px(46f), 1f))
-        val play = sq(Icon.PLAY, "", "タイマーと曲を開始", true) { timerToggle() } as ImageView
+        val play = sq(Icon.PLAY, "", "タイマーと曲を開始", true) { linkToggle() } as ImageView
         linkBtn = play
         linkIcon = 0xFF202126.toInt()
         row.addView(play, lin(0, px(46f), 1.5f).apply { marginStart = px(8f) })
-        row.addView(sq(null, "■", "タイマーと曲を止める", false) { Pomodoro.load(this); if (Pomodoro.running) timerToggle() },
+        row.addView(sq(null, "■", "タイマーと曲を止める", false) { if (linkRunning()) linkToggle() },
             lin(0, px(46f), 1f).apply { marginStart = px(8f) })
         row.addView(sq(Icon.NEXT, "", "次の曲", false) { skipNext() }, lin(0, px(46f), 1f).apply { marginStart = px(8f) })
         return row
@@ -1096,12 +1120,12 @@ open class MainActivity : ControllerActivity() {
 
     /** タイマーと曲をいっしょに動かすボタン（とカセットのキー）を、タイマーの状態に合わせる */
     private fun refreshLink() {
-        val run = if (musicOnly) controller?.isPlaying == true else Pomodoro.running
+        val run = linkRunning()
         linkBtn?.let { b ->
             if (linkShown != run) {
                 linkShown = run
                 b.setImageDrawable(IconDrawable(if (run) Icon.PAUSE else Icon.PLAY, linkIcon))
-                b.contentDescription = if (run) "タイマーと曲を一時停止" else "タイマーと曲を開始"
+                b.contentDescription = (if (playsMusicOnly) "曲" else "タイマーと曲") + if (run) "を一時停止" else "を開始"
             }
         }
         if (tapeKeyViews.isNotEmpty() && tapeKeysShown != run) {
@@ -1160,12 +1184,15 @@ open class MainActivity : ControllerActivity() {
                 splitTicks.forEachIndexed { i, v -> v.background = roundRect(if (i < lit) acc else off, pxf(3f)) }
             }
         }
-        fuseTimerTxt?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
+        val sep = Lab.separate(this)
+        val tapNote = if (!sep) "タップでタイマー画面へ" else if (Pomodoro.running) "タップでタイマーを一時停止" else "タップでタイマーを開始"
+        fuseTimerTxt?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。$tapNote"
+        fuseTimerTxt?.alpha = if (sep && !Pomodoro.running) 0.55f else 1f // 止まっているのが分かるように薄くする
         fuseTimerBar?.progress = (tf * 1000).toInt()
         fuseSongTxt?.text = if (dur > 0) "${fmtMs(pos)} / ${fmtMs(dur)}" else "--:--"
-        fuseInfo?.text = "${p.label} ${Pomodoro.minutes(this, p)}分 · 残り $txt"
+        fuseInfo?.text = "${p.label} ${Pomodoro.minutes(this, p)}分 · 残り $txt" + if (sep) (if (Pomodoro.running) "  ❚❚" else "  ▶") else ""
         fuseInfo?.setTextColor(acc)
-        fuseInfo?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。タップでタイマー画面へ"
+        fuseInfo?.contentDescription = "${p.label} 残り${secs / 60}分${secs % 60}秒。$tapNote"
     }
 
     /** 曲タブの見出し：「曲」と「プレイリスト」を切り替える */
@@ -1429,8 +1456,10 @@ open class MainActivity : ControllerActivity() {
     /** いま流しているプレイリストに付いている絵。なければ null（曲のジャケットを出す） */
     private fun currentPic(): Scenery? {
         if ((controller?.mediaItemCount ?: 0) == 0) return null
-        val id = Prefs.queueList(this)
-        return if (id < 0) null else Scenery.of(findList(id)?.pic)
+        return Scenery.of(Lab.picKey(this) {
+            val id = Prefs.queueList(this)
+            if (id < 0) null else findList(id)?.pic
+        })
     }
 
     private fun updateArt(c: Player?) {
@@ -1442,6 +1471,7 @@ open class MainActivity : ControllerActivity() {
             // プレイリストの絵：曲が変わっても同じ絵のまま
             val key = "pic:${pic.key}".hashCode()
             artSeed = seed
+            if (Lab.COLOR.get(this) == "jacket") findJacketColor(m?.artworkData, seed)
             if (key == artKey) applyArtToViews() else {
                 artKey = key
                 setArt(pic.bitmap(900), pic.tint)
@@ -1466,6 +1496,22 @@ open class MainActivity : ControllerActivity() {
             val b = Art.decodeScaled(data, 900)
             val t = if (jacket || splitAuto) Art.tintOf(b, seed) else null
             runOnUiThread { if (artKey == key && !isDestroyed) setArt(b, t) }
+        }.start()
+    }
+
+    /** 風景を出したまま、流れている曲のジャケットの色だけを調べる（開発用の「いつもジャケット」） */
+    private fun findJacketColor(data: ByteArray?, seed: String) {
+        val key = data?.contentHashCode() ?: seed.hashCode()
+        if (key == jacketColorKey) return
+        jacketColorKey = key
+        Thread {
+            val t = Art.tintOf(data?.let { Art.decodeScaled(it, 200) }, seed)
+            runOnUiThread {
+                if (jacketColorKey == key && !isDestroyed) {
+                    jacketColor = t.glow
+                    if (splitCard != null) applySplitBody(splitColor())
+                }
+            }
         }.start()
     }
 
@@ -1843,7 +1889,10 @@ open class MainActivity : ControllerActivity() {
 
         // 絵を決める場所はここだけ。横向きは高さが足りないので、再生ボタンと同じ行に置く
         val pic = Scenery.of(p.pic)
-        val picBtn = pill("絵：${pic?.label ?: "曲のジャケット"}", false, if (land) 44f else 40f) { picDialog(p) }
+        val byList = Lab.PIC.get(this) == "list"
+        val picBtn = pill(if (byList) "絵：${pic?.label ?: "曲のジャケット"}" else "絵：開発用で指定中", false, if (land) 44f else 40f) {
+            if (byList) picDialog(p) else toast("いまは設定の「開発用」で、絵を「${Lab.PIC.label(this)}」にしています")
+        }
         if (land) r1.addView(picBtn, lin(WRAP, WRAP).apply { marginStart = px(8f) })
         else head.addView(picBtn, lin(WRAP, WRAP).apply { topMargin = px(8f) })
 
@@ -2124,26 +2173,35 @@ open class MainActivity : ControllerActivity() {
     /**
      * プレイリストの絵を選ぶ。曲に合わせて変わるもの（ジャケット）と、ずっと同じもの（風景）を並べる。
      */
-    private fun picDialog(p: Playlist) {
+    private fun picDialog(p: Playlist) = picChooser("「${p.name}」の絵", p.pic, songsOf(p)) { key ->
+        p.pic = key
+        savePlaylists()
+        picChanged()
+        showLists()
+    }
+
+    /** 絵を選び直したあとに、再生中の絵とロック画面の壁紙に反映する */
+    private fun picChanged() {
+        updateArt(controller)
+        controller?.mediaMetadata?.let { WallpaperHelper.apply(this, it, force = true) }
+    }
+
+    private fun picChooser(title: String, now: String, sample: List<Song>, onPick: (String) -> Unit) {
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(px(18f), px(10f), px(18f), px(6f))
         }
         var dlg: AlertDialog? = null
         fun choose(key: String) {
-            p.pic = key
-            savePlaylists()
-            updateArt(controller)
-            if (Prefs.queueList(this) == p.id) controller?.mediaMetadata?.let { WallpaperHelper.apply(this, it, force = true) }
             dlg?.dismiss()
-            showLists()
+            onPick(key)
         }
         fun head(t: String, top: Float) = col.addView(tv(12.5f, 0xFFB5B0BB.toInt(), bold = true).apply {
             text = t
             setPadding(px(4f), px(top), 0, px(6f))
         })
         fun card(key: String, label: String, picture: View): View {
-            val on = p.pic == key
+            val on = now == key
             return LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(px(7f), px(7f), px(7f), px(9f))
@@ -2168,11 +2226,11 @@ open class MainActivity : ControllerActivity() {
             col.addView(r, lin(MATCH, WRAP).apply { bottomMargin = px(8f) })
         }
         head("曲に合わせて変わる", 0f)
-        grid(listOf(card("", "曲のジャケット", MosaicView(this, !ui.jacket).apply { set(songsOf(p)) })))
+        grid(listOf(card("", "曲のジャケット", MosaicView(this, !ui.jacket).apply { set(sample) })))
         head("ずっと同じ", 6f)
         grid(Scenery.ALL.map { card(it.key, it.label, sceneryImage(it, 320, 11f)) })
         dlg = dialog()
-            .setTitle("「${p.name}」の絵")
+            .setTitle(title)
             .setView(ScrollView(this).apply { addView(col) })
             .setNegativeButton("閉じる", null)
             .show()
@@ -2479,8 +2537,16 @@ open class MainActivity : ControllerActivity() {
         nowTimerBtn?.contentDescription = if (Pomodoro.running) "タイマーを一時停止" else "タイマーを再開"
     }
 
+    /** 残り時間のタップ：ふだんはタイマー画面へ。「別々に動く」のときはタイマーだけを動かし、長押しでタイマー画面へ */
+    private fun timeTap(v: View) {
+        if (Lab.separate(this)) {
+            v.setOnClickListener { timerToggle() }
+            if (!lockMode) v.setOnLongClickListener { showTab(Tab.TIMER); true }
+        } else if (!lockMode) v.setOnClickListener { showTab(Tab.TIMER) }
+    }
+
     /** 分割の再生ボタンとジャケット：タイマーと曲をいっしょに動かす（タイマーを使わない設定のロック画面では曲だけ） */
-    private fun linkToggle() = if (musicOnly) togglePlay() else timerToggle()
+    private fun linkToggle() = if (playsMusicOnly) togglePlay() else timerToggle()
 
     private fun timerToggle() {
         Pomodoro.load(this)
@@ -2645,11 +2711,122 @@ open class MainActivity : ControllerActivity() {
 
     // ───────────────────────── 設定タブ
 
+    /**
+     * 開発用：まだ決めきっていない決まりごと（Lab）を切り替えて、触って比べるための画面。
+     * 迷っている点だけを、決まった選択肢から選ぶ。
+     */
+    private fun buildLab(): View {
+        val scroll = ScrollView(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(px(18f), px(12f), px(18f), px(if (land) 60f else 24f)) }
+        scroll.addView(col)
+        fun redraw() {
+            labScroll = scroll.scrollY
+            showTab(Tab.SETTINGS)
+        }
+        col.addView(tv(14f, ui.mute).apply {
+            text = "← 設定"
+            minHeight = px(44f)
+            gravity = Gravity.CENTER_VERTICAL
+            background = pressable(null, pxf(12f))
+            setOnClickListener { labOpen = false; showTab(Tab.SETTINGS) }
+        })
+        col.addView(tv(28f, ui.ink, black = true).apply { text = "開発用" })
+        col.addView(tv(13.5f, ui.mute).apply {
+            text = "まだ迷っている決まりを、実際に触って比べるところです。選ぶとすぐ変わります。いつでも元に戻せます。"
+            setLineSpacing(0f, 1.4f)
+        }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+
+        val changed = Lab.changedCount(this)
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tools.addView(pill(if (changed == 0) "いまは標準のまま" else "全部を元に戻す", changed > 0, 46f) {
+            if (changed > 0) {
+                Lab.reset(this)
+                picChanged()
+                toast("標準に戻しました")
+                redraw()
+            }
+        }, lin(0, WRAP, 1f))
+        tools.addView(pill("設定をコピー", false, 46f) { copyLab() }, lin(0, WRAP, 1f).apply { marginStart = px(8f) })
+        col.addView(tools, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(16f))
+            setPadding(px(16f), px(12f), px(16f), px(14f))
+            addView(tv(12.5f, ui.mute, bold = true).apply { text = "いまの流れ（左が上流、右が下流）" })
+            addView(tv(16f, ui.ink, bold = true).apply {
+                text = Lab.flow(this@MainActivity)
+                setLineSpacing(0f, 1.35f)
+            }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+        }, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+
+        for (ch in Lab.ALL) {
+            val now = ch.get(this)
+            col.addView(tv(18f, ui.ink, black = true).apply { text = ch.title }, lin(MATCH, WRAP).apply { topMargin = px(24f) })
+            col.addView(tv(13.5f, ui.mute).apply { text = ch.question }, lin(MATCH, WRAP).apply { topMargin = px(2f); bottomMargin = px(2f) })
+            for ((i, o) in ch.options.withIndex()) {
+                val on = o.value == now
+                col.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(px(16f), px(12f), px(16f), px(13f))
+                    val stroke = if (on) ui.accent else if (ui.jacket) 0x40FFFFFF else 0xFF3A3640.toInt()
+                    background = pressable(roundRect(if (ui.jacket) 0x33000000 else ui.surface, pxf(16f), px(if (on) 2f else 1f), stroke), pxf(16f))
+                    contentDescription = o.label + if (on) "（使用中）" else ""
+                    setOnClickListener {
+                        if (!on) {
+                            ch.set(this@MainActivity, o.value)
+                            // タイマーが曲の音量を下げたままなら戻す（別々のときは、もうタイマーは音量に触らない）
+                            if (ch === Lab.LINK && o.value == "separate") {
+                                controller?.let { if (it.volume < 1f) it.volume = 1f }
+                            }
+                            picChanged()
+                            redraw()
+                        }
+                    }
+                    addView(tv(15.5f, if (on) ui.accent else ui.ink, bold = true).apply { text = o.label + if (i == 0) "（標準）" else "" })
+                    addView(tv(13f, ui.mute).apply { text = o.note; setLineSpacing(0f, 1.35f) }, lin(MATCH, WRAP).apply { topMargin = px(3f) })
+                }, lin(MATCH, WRAP).apply { topMargin = px(8f) })
+            }
+            val slots = if (ch === Lab.PIC) Lab.picSlots(this) else emptyList()
+            for ((name, slot) in slots) {
+                val key = Lab.slot(this, slot)
+                col.addView(pill("$name：${Scenery.of(key)?.label ?: "曲のジャケット"}", true, 48f) {
+                    picChooser(name, key, songs) { k ->
+                        Lab.setSlot(this, slot, k)
+                        picChanged()
+                        redraw()
+                    }
+                }, lin(MATCH, WRAP).apply { topMargin = px(8f) })
+            }
+        }
+        val y = labScroll
+        if (y > 0) scroll.post { scroll.scrollTo(0, y) }
+        return scroll
+    }
+
+    /** いまの組み合わせを、そのまま貼って渡せる文章にする */
+    private fun copyLab() {
+        val sb = StringBuilder("BGプレーヤー 開発用の設定（版${Updater.installedVersion(this)}）\n")
+        for (ch in Lab.ALL) sb.append("・${ch.title}：${ch.label(this)}${if (ch.changed(this)) "" else "（標準）"}\n")
+        for ((name, slot) in Lab.picSlots(this)) sb.append("・$name：${Scenery.of(Lab.slot(this, slot))?.label ?: "曲のジャケット"}\n")
+        sb.append("・再生中の画面：${Prefs.comboStyle(this)}、板の色：${bodies.getOrNull(Prefs.bodyColor(this))?.first ?: "ジャケットに合わせる"}\n")
+        sb.append("・流れ：${Lab.flow(this).replace("\n", " ／ ")}\n気になったこと：")
+        getSystemService(android.content.ClipboardManager::class.java)
+            .setPrimaryClip(android.content.ClipData.newPlainText("BGプレーヤー", sb.toString()))
+        toast("コピーしました。チャットに貼って渡せます")
+    }
+
     private fun buildSettings(): View {
         val scroll = ScrollView(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, px(if (land) 60f else 24f)) }
         scroll.addView(col)
         col.addView(header("設定", null))
+        val lab = Lab.changedCount(this)
+        col.addView(pill(if (lab == 0) "開発用（動きを試して比べる）" else "開発用：${lab}か所を変更中", false, 48f) {
+            labOpen = true
+            labScroll = 0
+            showTab(Tab.SETTINGS)
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), 0, px(18f), px(4f)) })
 
         fun section(t: String) = col.addView(tv(13f, ui.mute, bold = true).apply {
             text = t

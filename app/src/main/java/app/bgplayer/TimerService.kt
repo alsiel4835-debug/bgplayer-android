@@ -246,6 +246,7 @@ class TimerService : Service() {
     }
 
     private fun doMusic(kind: String) {
+        if (Lab.separate(this)) return // 「別々に動く」：タイマーは曲に触らない
         when (kind) {
             M_START -> {
                 val m = Pomodoro.music(this, Pomodoro.phase)

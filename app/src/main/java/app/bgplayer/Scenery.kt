@@ -71,12 +71,11 @@ class Scenery(val key: String, val label: String, val tint: Tint, private val ar
     companion object {
         fun of(key: String?): Scenery? = if (key.isNullOrEmpty()) null else ALL.firstOrNull { it.key == key }
 
-        /** いま流しているプレイリストに付いている絵（ジャケットのままなら null） */
-        fun current(c: Context): Scenery? {
+        /** いま出す絵（ジャケットのままなら null）。何で決めるかは Lab.PIC による */
+        fun current(c: Context): Scenery? = of(Lab.picKey(c) {
             val id = Prefs.queueList(c)
-            if (id < 0) return null
-            return of(PlaylistStore.load(c).firstOrNull { it.id == id }?.pic)
-        }
+            if (id < 0) null else PlaylistStore.load(c).firstOrNull { it.id == id }?.pic
+        })
 
         val ALL = listOf(
             Scenery("lake", "夜の湖", Tint(0xFF12293A.toInt(), 0xFF2B5266.toInt(), 0xFF1E4152.toInt()), """
