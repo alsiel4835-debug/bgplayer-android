@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>方眼ノート</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&display=swap">
+<style>
+body{margin:0}
+button,input{font:inherit}
+button{cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background-color: #FBFAF4; background-image: radial-gradient(#D6D2C4 1.2px, transparent 1.3px); background-size: 18px 18px; color: #26251F; font-family: 'Klee One', serif; display: flex; flex-direction: column; padding: 22px 22px 0; border-left: 3px solid #E6A3A3">
+  <div style="display: flex; justify-content: space-between; align-items: baseline">
+    <span style="font-size: 24px; font-weight: 600">きょうのポモドーロ</span>
+    <span style="font-size: 14px; color: #5B5A52">12/29（火）</span>
+  </div>
+
+  <div style="display: flex; gap: 18px; margin-top: 14px">
+    <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+      <button onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="height: 44px; border: 0; padding: 0 4px; background: {{m.hl}}; color: #26251F; font-size: 17px; font-weight: 600">{{m.label}}</button>
+    </sc-for>
+  </div>
+
+  <label for="task" style="font-size: 14px; color: #5B5A52; margin-top: 18px">いま取り組むこと</label>
+  <input id="task" value="{{task}}" onChange="{{onTask}}" placeholder="例：企画書の下書き" style="height: 44px; border: 0; border-bottom: 2px solid #26251F; background: transparent; font-size: 18px; color: #26251F; padding: 0 2px; outline-offset: 2px">
+
+  <div style="margin-top: 26px; text-align: center">
+    <span style="font-size: 96px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; background: linear-gradient(transparent 62%, {{marker}} 62% 92%, transparent 92%); padding: 0 8px">{{time}}</span>
+    <div style="font-size: 15px; color: #5B5A52; margin-top: 10px">{{caption}}</div>
+  </div>
+
+  <div style="margin-top: 26px" role="img" aria-label="{{barLabel}}">
+    <div style="position: relative; height: 26px; border: 2px solid #26251F; border-radius: 4px; background: #ffffff">
+      <div style="position: absolute; left: 0; top: 0; bottom: 0; width: {{pct}}%; background: {{marker}}"></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; font-size: 13px; color: #5B5A52; margin-top: 4px">
+      <sc-for list="{{ruler}}" as="r" hint-placeholder-count="6"><span>{{r}}</span></sc-for>
+    </div>
+  </div>
+
+  <div style="display: flex; gap: 12px; margin-top: 26px">
+    <button onClick="{{reset}}" style="flex: 1; height: 58px; border: 2px solid #26251F; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; background: #ffffff; color: #26251F; font-size: 16px">リセット</button>
+    <button onClick="{{toggle}}" style="flex: 1.5; height: 58px; border: 2px solid #26251F; border-radius: 15px 225px 15px 255px / 255px 15px 225px 15px; background: #26251F; color: #FBFAF4; font-size: 19px; font-weight: 600">{{btn}}</button>
+    <button onClick="{{skip}}" style="flex: 1; height: 58px; border: 2px solid #26251F; border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; background: #ffffff; color: #26251F; font-size: 16px">スキップ</button>
+  </div>
+
+  <div style="margin-top: 24px; border-top: 2px dashed #B9B4A4; padding-top: 14px; display: flex; justify-content: space-between; align-items: center">
+    <div>
+      <div style="font-size: 14px; color: #5B5A52">今日の回数</div>
+      <div style="font-size: 40px; font-weight: 600; letter-spacing: 4px; line-height: 1.2" aria-label="{{tallyLabel}}">{{tally}}</div>
+    </div>
+    <div style="text-align: right">
+      <div style="font-size: 14px; color: #5B5A52">集中した時間</div>
+      <div style="font-size: 26px; font-weight: 600">{{todayTime}}</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 16px">
+    <div style="font-size: 14px; color: #5B5A52">きょうの記録</div>
+    <sc-for list="{{log}}" as="g" hint-placeholder-count="3">
+      <div style="display: flex; gap: 12px; align-items: baseline; height: 30px; border-bottom: 1px solid #E3DFD2; font-size: 16px">
+        <span style="color: #5B5A52; width: 46px">{{g.at}}</span><span style="flex-grow: 1">{{g.what}}</span><span style="color: #5B5A52">{{g.n}}</span>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+  <nav style="height: 60px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid #26251F; margin: 0 -22px">
+    <a href="#" style="color: #26251F; text-decoration: none; display: grid; place-items: center; font-size: 15px; font-weight: 600">タイマー</a>
+    <a href="#" style="color: #5B5A52; text-decoration: none; display: grid; place-items: center; font-size: 15px">記録</a>
+    <a href="#" style="color: #5B5A52; text-decoration: none; display: grid; place-items: center; font-size: 15px">設定</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'work', left: 18 * 60 + 42, running: false, done: 6, task: '企画書の下書き' };
+    this.t = null;
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  durs() { return { work: 25 * 60, short: 5 * 60, long: 15 * 60 }; }
+  stop() { clearInterval(this.t); this.t = null; }
+  toggle() {
+    if (this.state.running) { this.stop(); this.setState({ running: false }); return; }
+    this.stop();
+    this.t = setInterval(() => this.tick(), 1000);
+    this.setState({ running: true });
+  }
+  tick() {
+    const l = this.state.left - 1;
+    if (l <= 0) { this.next(); } else { this.setState({ left: l }); }
+  }
+  next() {
+    this.stop();
+    const s = this.state;
+    let done = s.done, mode;
+    if (s.mode === 'work') { done = s.done + 1; mode = done % 4 === 0 ? 'long' : 'short'; } else { mode = 'work'; }
+    this.setState({ mode: mode, left: this.durs()[mode], running: false, done: done });
+  }
+  setMode(m) { this.stop(); this.setState({ mode: m, left: this.durs()[m], running: false }); }
+  renderVals() {
+    const s = this.state;
+    const total = this.durs()[s.mode];
+    const work = s.mode === 'work';
+    const frac = 1 - s.left / total;
+    const mm = String(Math.floor(s.left / 60)).padStart(2, '0');
+    const ss = String(s.left % 60).padStart(2, '0');
+    const mins = s.done * 25;
+    const labels = { work: '作業', short: '休憩', long: '長い休憩' };
+    const part = ['', '一', '丅', '下', '止'];
+    const step = total / 60 / 5;
+    return {
+      time: mm + ':' + ss,
+      marker: work ? '#FFE36E' : '#A8E0C8',
+      caption: work ? (s.task ? '「' + s.task + '」に集中' : '集中する時間') : '休憩。ノートを閉じてひと息',
+      task: s.task,
+      onTask: (e) => this.setState({ task: e.target.value }),
+      pct: (frac * 100).toFixed(1),
+      barLabel: Math.round(frac * 100) + '% 経過',
+      ruler: Array.from({ length: 6 }, (_, i) => String(Math.round(i * step))),
+      tally: '正'.repeat(Math.floor(s.done / 5)) + part[s.done % 5],
+      tallyLabel: s.done + '回',
+      log: [{ at: '9:10', what: 'メールの整理', n: '×2' }, { at: '10:15', what: '資料を読む', n: '×3' }, { at: '13:30', what: '企画書の下書き', n: '×1' }],
+      todayTime: Math.floor(mins / 60) + '時間' + (mins % 60) + '分',
+      btn: s.running ? '一時停止' : (s.left === total ? '開始' : '再開'),
+      toggle: () => this.toggle(),
+      reset: () => this.setMode(s.mode),
+      skip: () => this.next(),
+      modes: ['work', 'short', 'long'].map((m) => ({
+        label: labels[m], on: s.mode === m ? 'true' : 'false',
+        hl: s.mode === m ? 'linear-gradient(transparent 55%, #FFE36E 55%)' : 'none',
+        pick: () => this.setMode(m)
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>

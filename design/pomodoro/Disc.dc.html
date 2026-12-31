@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>減っていく円</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Noto+Sans+JP:wght@500;700;900&display=swap">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #F2F0EB; color: #141414; font-family: 'Noto Sans JP', sans-serif; display: flex; flex-direction: column; padding: 22px 24px 0">
+  <div style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #141414; padding-bottom: 10px">
+    <span style="font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 2px">POMODORO</span>
+    <span style="font-size: 13px; font-weight: 700">12.29 TUE</span>
+  </div>
+
+  <div style="display: flex; gap: 22px; margin-top: 14px">
+    <sc-for list="{{modes}}" as="m" hint-placeholder-count="3">
+      <button onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="height: 44px; border: 0; background: none; padding: 0; color: #141414; font-size: 15px; font-weight: {{m.w}}; border-bottom: 4px solid {{m.line}}">{{m.label}}</button>
+    </sc-for>
+  </div>
+
+  <div style="font-family: 'Space Grotesk', sans-serif; font-size: 112px; font-weight: 700; letter-spacing: -5px; line-height: 1; margin-top: 18px; font-variant-numeric: tabular-nums">{{time}}</div>
+
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; margin-top: 18px">
+    <div role="img" aria-label="{{discLabel}}" style="width: 236px; height: 236px; border-radius: 50%; border: 2px solid #141414; box-sizing: border-box; background: conic-gradient({{accent}} 0deg {{deg}}deg, transparent {{deg}}deg 360deg)"></div>
+    <div style="display: flex; flex-direction: column; gap: 14px; text-align: right">
+      <div><div style="font-size: 12px; font-weight: 700; color: #5C5A55">セッション</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">{{cycle}}<span style="font-size: 15px">/4</span></div></div>
+      <div><div style="font-size: 12px; font-weight: 700; color: #5C5A55">今日</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">{{today}}<span style="font-size: 15px">回</span></div></div>
+      <div><div style="font-size: 12px; font-weight: 700; color: #5C5A55">集中</div><div style="font-family: 'Space Grotesk', sans-serif; font-size: 26px; font-weight: 700">{{todayTime}}</div></div>
+    </div>
+  </div>
+
+  <p style="margin: 18px 0 0; font-size: 14px; font-weight: 700; line-height: 1.6">{{caption}}</p>
+
+  <div style="margin-top: 22px; border-top: 2px solid #141414; padding-top: 12px">
+    <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #5C5A55"><span>長い休憩まで</span><span>{{untilLong}}</span></div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 8px" aria-hidden="true">
+      <sc-for list="{{blocks}}" as="b" hint-placeholder-count="4">
+        <div style="height: 38px; border: 2px solid #141414; background: {{b.bg}}; display: grid; place-items: center; font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 700; color: {{b.fg}}">{{b.n}}</div>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="flex-grow: 1"></div>
+
+  <div style="display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 8px; margin-bottom: 16px">
+    <button onClick="{{reset}}" style="height: 64px; border: 2px solid #141414; background: transparent; color: #141414; font-size: 14px; font-weight: 700">リセット</button>
+    <button onClick="{{toggle}}" style="height: 64px; border: 2px solid #141414; background: #141414; color: #F2F0EB; font-size: 18px; font-weight: 900">{{btn}}</button>
+    <button onClick="{{skip}}" style="height: 64px; border: 2px solid #141414; background: transparent; color: #141414; font-size: 14px; font-weight: 700">スキップ</button>
+  </div>
+
+  <nav style="height: 60px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid #141414; margin: 0 -24px; padding: 0 24px">
+    <a href="#" style="color: #141414; text-decoration: none; display: flex; align-items: center; font-size: 13px; font-weight: 900">● タイマー</a>
+    <a href="#" style="color: #5C5A55; text-decoration: none; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">記録</a>
+    <a href="#" style="color: #5C5A55; text-decoration: none; display: flex; align-items: center; justify-content: flex-end; font-size: 13px; font-weight: 700">設定</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'work', left: 18 * 60 + 42, running: false, done: 6 };
+    this.t = null;
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  durs() { return { work: 25 * 60, short: 5 * 60, long: 15 * 60 }; }
+  stop() { clearInterval(this.t); this.t = null; }
+  toggle() {
+    if (this.state.running) { this.stop(); this.setState({ running: false }); return; }
+    this.stop();
+    this.t = setInterval(() => this.tick(), 1000);
+    this.setState({ running: true });
+  }
+  tick() {
+    const l = this.state.left - 1;
+    if (l <= 0) { this.next(); } else { this.setState({ left: l }); }
+  }
+  next() {
+    this.stop();
+    const s = this.state;
+    let done = s.done, mode;
+    if (s.mode === 'work') { done = s.done + 1; mode = done % 4 === 0 ? 'long' : 'short'; } else { mode = 'work'; }
+    this.setState({ mode: mode, left: this.durs()[mode], running: false, done: done });
+  }
+  setMode(m) { this.stop(); this.setState({ mode: m, left: this.durs()[m], running: false }); }
+  renderVals() {
+    const s = this.state;
+    const total = this.durs()[s.mode];
+    const mm = String(Math.floor(s.left / 60)).padStart(2, '0');
+    const ss = String(s.left % 60).padStart(2, '0');
+    const work = s.mode === 'work';
+    const mins = s.done * 25;
+    const labels = { work: '作業 25', short: '休憩 5', long: '長い休憩 15' };
+    return {
+      time: mm + ':' + ss,
+      accent: work ? '#E2412A' : '#1F6FB2',
+      deg: (360 * s.left / total).toFixed(1),
+      discLabel: '残り ' + Math.round(100 * s.left / total) + '%',
+      caption: work ? '色の部分が残り時間。円がなくなったら休憩です。' : '休憩中。画面から目を離して、肩をまわしましょう。',
+      cycle: (s.done % 4) + (work ? 1 : 0),
+      today: s.done,
+      untilLong: 'あと ' + (4 - (s.done % 4)) + ' 回',
+      blocks: [0, 1, 2, 3].map((i) => {
+        const k = s.done % 4;
+        const st = i < k ? 'done' : (i === k && work ? 'now' : 'todo');
+        return { n: String(i + 1).padStart(2, '0'), bg: st === 'done' ? '#141414' : (st === 'now' ? '#E2412A' : 'transparent'), fg: st === 'todo' ? '#141414' : '#F2F0EB' };
+      }),
+      todayTime: Math.floor(mins / 60) + ':' + String(mins % 60).padStart(2, '0'),
+      btn: s.running ? '一時停止' : (s.left === total ? '開始' : '再開'),
+      toggle: () => this.toggle(),
+      reset: () => this.setMode(s.mode),
+      skip: () => this.next(),
+      modes: ['work', 'short', 'long'].map((m) => ({
+        label: labels[m], on: s.mode === m ? 'true' : 'false',
+        w: s.mode === m ? 900 : 500, line: s.mode === m ? '#141414' : 'transparent',
+        pick: () => this.setMode(m)
+      }))
+    };
+  }
+}
+</script>
+</body>
+</html>
