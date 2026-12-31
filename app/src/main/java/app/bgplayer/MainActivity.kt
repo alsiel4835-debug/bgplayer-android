@@ -578,11 +578,91 @@ open class MainActivity : ControllerActivity() {
 
     // ───────────────────────── 再生中タブ
 
+    /**
+     * 再生中の絵の操作：左へ動かすと次の曲、右へ動かすと前の曲。長押しで、いまの曲をプレイリストに入れる。
+     * タップ（開始・一時停止など）は、もとの動きのまま。
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun swipeTracks(v: View) {
+        val slop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+        var x0 = 0f
+        var y0 = 0f
+        var drag = false
+        var dead = false // 縦に動かし始めたときは、指を離すまで曲送りにしない
+        v.isClickable = true
+        if (!lockMode) v.setOnLongClickListener { addCurrentToList(); true }
+        fun back() = v.animate().translationX(0f).alpha(1f).setStartDelay(0).setDuration(160).start()
+        v.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    x0 = e.rawX
+                    y0 = e.rawY
+                    drag = false
+                    dead = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = e.rawX - x0
+                    val dy = e.rawY - y0
+                    if (!drag && !dead) {
+                        if (kotlin.math.abs(dx) > slop && kotlin.math.abs(dx) > kotlin.math.abs(dy)) {
+                            drag = true
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                            // 押しかけのタップと長押しを取り消す
+                            val cancel = android.view.MotionEvent.obtain(e).apply { action = android.view.MotionEvent.ACTION_CANCEL }
+                            v.onTouchEvent(cancel)
+                            cancel.recycle()
+                            v.animate().cancel()
+                        } else if (kotlin.math.abs(dy) > slop) dead = true
+                    }
+                    if (drag) {
+                        v.translationX = dx
+                        v.alpha = 1f - 0.5f * (kotlin.math.abs(dx) / v.width.coerceAtLeast(1)).coerceAtMost(1f)
+                    }
+                    drag
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (drag) {
+                        drag = false
+                        val dx = e.rawX - x0
+                        val far = minOf(v.width * 0.22f, pxf(80f))
+                        val quick = e.eventTime - e.downTime < 250 && kotlin.math.abs(dx) > pxf(24f)
+                        if ((controller?.mediaItemCount ?: 0) == 0 || (kotlin.math.abs(dx) < far && !quick)) back()
+                        else {
+                            val dir = if (dx < 0) -1f else 1f
+                            v.animate().translationX(dir * v.width * 0.7f).alpha(0f).setStartDelay(0).setDuration(130).withEndAction {
+                                if (dir < 0) skipNext() else skipPrevSong()
+                                // 反対側から入ってくる（新しい絵を読み込む間だけ少し待つ）
+                                v.translationX = -dir * v.width * 0.35f
+                                v.animate().translationX(0f).alpha(1f).setStartDelay(120).setDuration(180).start()
+                            }.start()
+                        }
+                        true
+                    } else false
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (drag) {
+                        drag = false
+                        back()
+                    }
+                    false
+                }
+                else -> drag
+            }
+        }
+    }
+
+    /** いま流れている曲を、プレイリストに入れる */
+    private fun addCurrentToList() {
+        val s = currentMediaId()?.toLongOrNull()?.let { byId[it] }
+        if (s == null) toast("曲を流しているときに使えます") else addToListDialog(s)
+    }
+
     private fun buildNow(): View {
         if (over) return buildOverNow()
         if (land && !ui.jacket) {
             // レコード版・横向き：左半分に曲名と操作、右半分は大きなレコードで埋める（上下と右ははみ出す）
-            val tt = TurntableView(this, ui.accent, bleed = true).also { turntable = it }
+            val tt = TurntableView(this, ui.accent, bleed = true).also { turntable = it; swipeTracks(it) }
             val info = buildNowInfo()
             return LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -611,6 +691,7 @@ open class MainActivity : ControllerActivity() {
         } else {
             TurntableView(this, ui.accent).also { turntable = it }
         }
+        swipeTracks(artView)
         val box = if (mix) FrameLayout(this).apply {
             addView(artView, FrameLayout.LayoutParams(MATCH, MATCH))
         } else SquareBox(this).apply {
@@ -686,6 +767,7 @@ open class MainActivity : ControllerActivity() {
             contentDescription = "ジャケット。タップでタイマーと曲を開始・一時停止"
             setOnClickListener { linkToggle() }
         }
+        swipeTracks(art)
         jacketArt = art
         val square = SquareBox(this).apply { addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER)) }
         // タイマーなしの横向き：正方形に切らず、画像の全体を見せる（余白は板の色）
@@ -868,6 +950,7 @@ open class MainActivity : ControllerActivity() {
         }
         pic.contentDescription = "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止"
         pic.setOnClickListener { linkToggle() }
+        swipeTracks(pic)
         pic.active = true
         fuseView = pic
 
@@ -1272,6 +1355,7 @@ open class MainActivity : ControllerActivity() {
                 }
             }
         }
+        swipeTracks(art)
         val box = SquareBox(this).apply {
             clipChildren = false
             clipToPadding = false
@@ -1309,6 +1393,8 @@ open class MainActivity : ControllerActivity() {
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         nowPos = tv(13f, ui.mute).also { top.addView(it, lin(0, WRAP, 1f)) }
         nowChip = chip("").also { top.addView(it, lin(WRAP, WRAP).apply { marginStart = px(8f) }) }
+        top.addView(iconBtn(Icon.PLUS, ui.ink, 40f, 10f, "いまの曲をプレイリストに追加") { addCurrentToList() },
+            lin(px(40f), px(40f)).apply { marginStart = px(4f) })
         // タイマーが動いているときだけ、残り時間と一時停止ボタンを出す（タップでタイマー画面へ）
         val tPill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1710,6 +1796,8 @@ open class MainActivity : ControllerActivity() {
         val up: ImageView? = if (kind == DETAIL) iconBtn(Icon.UP, ui.mute, 44f, 12f, "上へ") {} else null
         val rm: ImageView? = if (kind == DETAIL) iconBtn(Icon.CLOSE, ui.mute, 44f, 12f, "外す") {} else null
 
+        val add: ImageView? = if (kind == NORMAL) iconBtn(Icon.PLUS, ui.mute, 44f, 12f, "プレイリストに追加") {} else null
+
         init {
             no?.let { root.addView(it, lin(px(24f), WRAP)) }
             box?.let { root.addView(it, lin(px(24f), px(24f)).apply { marginEnd = px(12f) }) }
@@ -1719,6 +1807,7 @@ open class MainActivity : ControllerActivity() {
             texts.addView(sub)
             root.addView(texts, lin(0, WRAP, 1f).apply { marginStart = px(12f); marginEnd = px(8f) })
             len?.let { root.addView(it, lin(WRAP, WRAP).apply { marginEnd = px(6f) }) }
+            add?.let { root.addView(it) }
             up?.let { root.addView(it) }
             rm?.let { root.addView(it) }
             root.tag = this
@@ -1756,6 +1845,10 @@ open class MainActivity : ControllerActivity() {
             row.root.setOnClickListener {
                 val q = query.trim()
                 playQueue(items, position, if (q.isEmpty()) "すべての曲" else "検索：$q", -1L)
+            }
+            row.add?.apply {
+                contentDescription = "${s.title}をプレイリストに追加"
+                setOnClickListener { addToListDialog(s) }
             }
             row.root.setOnLongClickListener {
                 addToListDialog(s)
@@ -1836,7 +1929,7 @@ open class MainActivity : ControllerActivity() {
 
         if (lists.isEmpty()) {
             col.addView(tv(14f, ui.mute).apply {
-                text = "まだプレイリストがありません。\n上のボタンから作るか、「曲」タブで曲を長押しして追加できます。"
+                text = "まだプレイリストがありません。\n上のボタンから作るか、「曲」の一覧で、曲の右の「＋」から追加できます。"
                 setLineSpacing(0f, 1.5f)
                 setPadding(px(22f), px(8f), px(22f), 0)
             })
@@ -2035,13 +2128,14 @@ open class MainActivity : ControllerActivity() {
             col.addView(tv(14f, ui.mute).apply { text = libraryMessage; setPadding(px(22f), px(12f), px(22f), 0) }, lin(MATCH, 0, 1f))
         } else {
             val inList = p.items.map { it.songId }.toHashSet()
+            var shown: List<Song> = songs.toList()
             val adapter = object : BaseAdapter() {
-                override fun getCount() = songs.size
-                override fun getItem(position: Int) = songs[position]
-                override fun getItemId(position: Int) = songs[position].id
+                override fun getCount() = shown.size
+                override fun getItem(position: Int) = shown[position]
+                override fun getItemId(position: Int) = shown[position].id
                 override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup?): View {
                     val row = (convertView?.tag as? Row) ?: Row(PICK)
-                    val s = songs[position]
+                    val s = shown[position]
                     val on = s.id in picks
                     row.title.text = s.title
                     row.sub.text = s.artist.ifEmpty { "アーティスト不明" } + if (s.id in inList) " · 追加済み" else ""
@@ -2066,6 +2160,34 @@ open class MainActivity : ControllerActivity() {
                 }
             }
             listAdapter = adapter
+            // 検索して、出ている曲だけをまとめて選べる。検索し直しても、選んだ曲はそのまま
+            val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+            tools.addView(EditText(this).apply {
+                hint = "曲名・アーティストで検索"
+                setHintTextColor(if (ui.jacket) 0xB3FFFFFF.toInt() else 0xFF8A848F.toInt())
+                setTextColor(ui.ink)
+                textSize = 15f
+                isSingleLine = true
+                background = roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(14f))
+                setPadding(px(14f), 0, px(14f), 0)
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+                    override fun afterTextChanged(s: Editable?) {
+                        val q = s?.toString()?.trim().orEmpty()
+                        shown = songs.filter { q.isEmpty() || it.title.contains(q, true) || it.artist.contains(q, true) }
+                        adapter.notifyDataSetChanged()
+                    }
+                })
+            }, lin(0, px(46f), 1f))
+            tools.addView(pill("すべて選ぶ", false, 44f) {
+                // 出ている曲（もう入っている曲は除く）をまとめて選ぶ。全部選んであるときは外す
+                val ids = shown.map { it.id }.filter { it !in inList }
+                if (ids.isNotEmpty() && ids.all { it in picks }) picks.removeAll(ids.toSet()) else picks.addAll(ids)
+                adapter.notifyDataSetChanged()
+                updatePickButton()
+            }, lin(WRAP, WRAP).apply { marginStart = px(8f) })
+            col.addView(tools, lin(MATCH, WRAP).apply { setMargins(px(16f), 0, px(16f), px(8f)) })
             col.addView(ListView(this).apply {
                 divider = null
                 setSelector(android.R.color.transparent)

@@ -100,6 +100,19 @@ abstract class ControllerActivity : Activity() {
         }
     }
 
+    /** ジャケットのスワイプ用：曲の途中でも、頭には戻らず必ず1つ前の曲へ。最初の曲のときは最後の曲へ */
+    protected fun skipPrevSong() {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return
+        val stuck = c.playbackState == Player.STATE_ENDED || c.playbackState == Player.STATE_IDLE
+        if (c.hasPreviousMediaItem()) c.seekToPreviousMediaItem()
+        else c.seekToDefaultPosition(c.currentTimeline.getLastWindowIndex(c.shuffleModeEnabled).coerceAtLeast(0))
+        if (stuck) {
+            c.prepare()
+            c.play()
+        }
+    }
+
     protected fun artwork(): Bitmap? {
         val d = controller?.mediaMetadata?.artworkData ?: return null
         return try {
