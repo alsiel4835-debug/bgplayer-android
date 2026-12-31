@@ -17,6 +17,10 @@ object Prefs {
     fun immersive(c: Context): Boolean = sp(c).getBoolean("immersive", true)
     fun setImmersive(c: Context, on: Boolean) = sp(c).edit().putBoolean("immersive", on).apply()
 
+    /** スマホの画面の向きがロックされていても、このアプリだけは持つ向きに合わせて回転する。最初はオフ */
+    fun freeRotate(c: Context): Boolean = sp(c).getBoolean("freeRotate", false)
+    fun setFreeRotate(c: Context, on: Boolean) = sp(c).edit().putBoolean("freeRotate", on).apply()
+
     /** 画面を消さない：off（いつもどおり消える）／always（開いている間ずっと）／charging（充電中だけ）／timer（タイマーが動いている間だけ） */
     fun keepOn(c: Context): String = sp(c).getString("keepOn", "off") ?: "off"
     fun setKeepOn(c: Context, v: String) = sp(c).edit().putString("keepOn", v).apply()

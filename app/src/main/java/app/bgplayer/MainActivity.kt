@@ -211,6 +211,7 @@ open class MainActivity : ControllerActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        applyRotate()
         val look = Prefs.look(this)
         mix = look == Looks.MIX
         over = look == Looks.OVER
@@ -236,6 +237,12 @@ open class MainActivity : ControllerActivity() {
             current = java.lang.ref.WeakReference(this)
             askPermissions()
         }
+    }
+
+    /** 画面の向き：設定がオンなら、スマホの回転ロックに関係なくセンサーに合わせる。オフならスマホの設定のまま */
+    private fun applyRotate() {
+        requestedOrientation = if (Prefs.freeRotate(this)) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -3038,6 +3045,21 @@ open class MainActivity : ControllerActivity() {
         })
 
         col.addView(Switch(this).apply {
+            text = "画面の向きがロックされていても、このアプリは回転する"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.freeRotate(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { b, on ->
+                Prefs.setFreeRotate(this@MainActivity, on)
+                (b as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
+                applyRotate()
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+
+        col.addView(Switch(this).apply {
             text = "シークバーの下に秒数（今の位置・曲の長さ）を出す"
             textSize = 15f
             setTextColor(ui.ink)
@@ -3643,6 +3665,7 @@ open class MainActivity : ControllerActivity() {
 
     override fun onResume() {
         super.onResume()
+        applyRotate()
         applyImmersive(this)
         screenTicks = 0
         applyScreen()
