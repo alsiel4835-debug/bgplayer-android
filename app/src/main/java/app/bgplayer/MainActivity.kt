@@ -157,6 +157,7 @@ open class MainActivity : ControllerActivity() {
     private var barsSince = 0L
     // 画面の端（切り欠きの横）まで使っているか
     private var edgeOn = false
+    private var edgePad: View? = null // 切り欠きを避けて余白をとる部品（タイマーなしの再生中画面）
     private var overlayAsked = false
     // 画面を消さない・明るさ
     private var keepShown: Boolean? = null
@@ -416,7 +417,7 @@ open class MainActivity : ControllerActivity() {
         clearRefs()
         body.removeAllViews()
         val v = when (t) {
-            Tab.NOW -> if (timerOn) buildCombo() else buildNow()
+            Tab.NOW -> if (timerOn) buildCombo() else buildNow().also { if (!over) padCutout(it) }
             Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
             Tab.TIMER -> buildTimer()
             Tab.SETTINGS -> if (labOpen) buildLab() else buildSettings()
@@ -440,7 +441,7 @@ open class MainActivity : ControllerActivity() {
         comboBar = null
         fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
         linkBtn = null; linkShown = null; fuseTimerBar = null; tapeKeyViews = emptyList(); tapeKeysShown = null
-        splitAuto = false; splitCard = null; splitPills = emptyList(); splitTicks = emptyList(); splitLit = -1
+        splitAuto = false; splitCard = null; edgePad = null; splitPills = emptyList(); splitTicks = emptyList(); splitLit = -1
         main.removeCallbacks(tapeHide); tapeParts = emptyList(); tapeBare = true
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
@@ -766,12 +767,28 @@ open class MainActivity : ControllerActivity() {
     /** 分割の板を画面の端まで広げるか（横向きで全画面表示のとき） */
     private fun edgeSplit() = land && timerOn && nowStyle() == "split" && Prefs.immersive(this)
 
+    /** 再生中画面を、切り欠きの横まで広げるか（横向きで全画面表示のとき。タイマーありでは分割だけ、タイマーなしではどの見た目でも） */
+    private fun edgeNow() = if (timerOn) edgeSplit() else land && Prefs.immersive(this)
+
+    /** 背景は画面の端まで敷いたまま、中身だけ切り欠きを避ける（もとの余白に、切り欠きの分を足す） */
+    private fun padCutout(v: View) {
+        if (!edgeNow()) return
+        val l = v.paddingLeft
+        val r = v.paddingRight
+        edgePad = v
+        ViewCompat.setOnApplyWindowInsetsListener(v) { x, ins ->
+            val cut = ins.getInsets(WindowInsetsCompat.Type.displayCutout())
+            x.setPadding(l + cut.left, x.paddingTop, r + cut.right, x.paddingBottom)
+            ins
+        }
+    }
+
     /**
-     * 分割の横向きのときだけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
+     * 横向きの再生中画面（edgeNow のとき）だけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
      * ほかの画面では元に戻して、文字やボタンが切り欠きにかからないようにする。
      */
     private fun applyEdge() {
-        val on = tab == Tab.NOW && edgeSplit()
+        val on = tab == Tab.NOW && edgeNow()
         if (on != edgeOn) {
             edgeOn = on
             WindowCompat.setDecorFitsSystemWindows(window, !on)
@@ -784,7 +801,7 @@ open class MainActivity : ControllerActivity() {
             }
             applyImmersive(this)
         }
-        if (on) splitCard?.let { ViewCompat.requestApplyInsets(it) }
+        if (on) (splitCard ?: edgePad)?.let { ViewCompat.requestApplyInsets(it) }
     }
 
     /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
@@ -1290,6 +1307,7 @@ open class MainActivity : ControllerActivity() {
                 addView(panel, lin(MATCH, WRAP).apply { topMargin = -px(56f) })
             }
         }
+        padCutout(content)
         root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
         return root
     }
