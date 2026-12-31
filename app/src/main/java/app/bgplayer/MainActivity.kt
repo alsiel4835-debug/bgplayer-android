@@ -1242,7 +1242,8 @@ open class MainActivity : ControllerActivity() {
 
         val panel = FrameLayout(this).apply {
             background = roundRect(0x99101418.toInt(), pxf(26f), px(1f), 0x40FFFFFF)
-            setPadding(px(18f), px(16f), px(18f), px(12f))
+            val side = px(if (land) 14f else 18f)
+            setPadding(side, px(if (land) 12f else 16f), side, px(12f))
             addView(buildNowInfo(), FrameLayout.LayoutParams(MATCH, WRAP))
         }
         val art = ImageView(this).apply {
@@ -1267,26 +1268,20 @@ open class MainActivity : ControllerActivity() {
         val box = SquareBox(this).apply {
             clipChildren = false
             clipToPadding = false
-            if (land) {
-                // 横向き：画像を切らず、元の縦横比のまま出す。正方形の枠を置いてその真ん中に収めるので、どの比率でも中心は動かない
-                val whole = SquareBox(this@MainActivity).apply {
-                    clipChildren = false
-                    clipToPadding = false
-                    addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER))
-                }
-                wholeBox = whole
-                addView(whole, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER_VERTICAL or Gravity.END))
-            } else addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            // 横向き：画像を切らず、元の縦横比のまま、枠に収まる最大の大きさで真ん中に出す（どの比率でも中心は動かない）
+            if (land) wholeBox = this
+            addView(art, FrameLayout.LayoutParams(WRAP, WRAP,
+                if (land) Gravity.CENTER else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
         val content = if (land) {
             LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 clipChildren = false
-                setPadding(px(20f), px(16f), px(20f), px(16f))
-                addView(box, lin(0, MATCH, 0.85f))
+                setPadding(px(20f), px(8f), px(20f), px(8f))
+                addView(box, lin(0, MATCH, 1.15f))
                 // パネルをジャケットの右側に少し重ねる
-                addView(panel, lin(0, WRAP, 1.15f).apply { marginStart = -px(40f) })
+                addView(panel, lin(0, WRAP, 0.85f).apply { marginStart = -px(40f) })
             }
         } else {
             LinearLayout(this).apply {
