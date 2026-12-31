@@ -12,9 +12,12 @@ import kotlin.math.abs
  * 多くの音楽プレーヤーでも読める、一般的な形式。
  */
 object PlaylistIO {
+    /** プレイリストの絵。ほかのプレーヤーではコメントとして読み飛ばされる */
+    private const val PIC = "#BGPLAYER-PIC:"
 
     fun toM3u(p: Playlist, songs: List<Song>): String {
         val sb = StringBuilder("#EXTM3U\n#PLAYLIST:").append(p.name).append('\n')
+        if (p.pic.isNotEmpty()) sb.append(PIC).append(p.pic).append('\n')
         for (s in songs) {
             val name = if (s.artist.isEmpty()) s.title else "${s.artist} - ${s.title}"
             sb.append("#EXTINF:").append(s.durationMs / 1000).append(',').append(name).append('\n')
@@ -45,7 +48,7 @@ object PlaylistIO {
         return n
     }
 
-    class Imported(val name: String, val songs: List<Song>, val missing: Int)
+    class Imported(val name: String, val songs: List<Song>, val missing: Int, val pic: String = "")
 
     /** .m3u / .m3u8 を読み、端末の曲と照らし合わせる。ファイル名 → 曲名と長さ の順で探す */
     fun read(c: Context, uri: Uri, all: List<Song>): Imported? {
@@ -60,12 +63,14 @@ object PlaylistIO {
         var name = displayName(c, uri)?.substringBeforeLast('.') ?: "読み込んだプレイリスト"
         val found = ArrayList<Song>()
         var missing = 0
+        var pic = ""
         var info: Pair<Long, String>? = null
         for (raw in text.lines()) {
             val line = raw.trim().removePrefix("\uFEFF")
             when {
                 line.isEmpty() -> {}
                 line.startsWith("#PLAYLIST:") -> line.removePrefix("#PLAYLIST:").trim().takeIf { it.isNotEmpty() }?.let { name = it }
+                line.startsWith(PIC) -> pic = Scenery.of(line.removePrefix(PIC).trim())?.key ?: ""
                 line.startsWith("#EXTINF:") -> {
                     val body = line.removePrefix("#EXTINF:")
                     val sec = body.substringBefore(',').trim().toLongOrNull() ?: -1L
@@ -80,7 +85,7 @@ object PlaylistIO {
                 }
             }
         }
-        return Imported(name, found, missing)
+        return Imported(name, found, missing, pic)
     }
 
     private fun byLabel(all: List<Song>, sec: Long, label: String): Song? {

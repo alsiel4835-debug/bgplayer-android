@@ -138,6 +138,14 @@ class IconDrawable(private val icon: Icon, color: Int) : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
+/** 幅に合わせて正方形になる絵 */
+class SquareImage(context: Context) : android.widget.ImageView(context) {
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val w = MeasureSpec.getSize(widthMeasureSpec)
+        setMeasuredDimension(w, w)
+    }
+}
+
 /** 子どもを「縦横の短い方」に合わせた正方形にして、真ん中に置く */
 class SquareBox(context: Context) : FrameLayout(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

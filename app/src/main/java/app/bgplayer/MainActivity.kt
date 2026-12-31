@@ -180,6 +180,7 @@ open class MainActivity : ControllerActivity() {
     private var artKey = Int.MIN_VALUE
     private var art: Bitmap? = null
     private var artSeed = ""
+    private var shownPic: Scenery? = null
 
     private val main = Handler(Looper.getMainLooper())
     private val reloadTask = Runnable { load() }
@@ -716,10 +717,9 @@ open class MainActivity : ControllerActivity() {
             card.addView(fuseTimerTxt, lin(MATCH, WRAP).apply { topMargin = px(14f) })
             card.addView(ticks, lin(MATCH, WRAP).apply { topMargin = px(6f) })
         }
-        val fixed = bodies.getOrNull(pick)?.second
         // ジャケットに合わせるとき、今の曲の色がまだ出ていなければ作り直してもらう
         if (splitAuto && lastTintKey != artKey) artKey = Int.MIN_VALUE
-        applySplitBody(fixed ?: lastTint?.glow ?: 0xFF3A3840.toInt())
+        applySplitBody(splitColor())
         refreshFuse()
         // 横向きでは左下の「^」を半透明にして板の上に重ねるので、下の余白はとらない（全画面のときはできるだけ下まで）
         if (edgeSplit()) {
@@ -767,9 +767,15 @@ open class MainActivity : ControllerActivity() {
     }
 
     /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
+    /** 板の色を決める順番：プレイリストの絵の色 → 設定で選んだ色 → ジャケットの色（狭い範囲の指定が勝つ） */
+    private fun splitColor(): Int = currentPic()?.tint?.glow
+        ?: bodies.getOrNull(Prefs.bodyColor(this))?.second
+        ?: lastTint?.glow
+        ?: 0xFF3A3840.toInt()
+
     private fun applySplitBody(body: Int) {
         val card = splitCard ?: return
-        val pick = bodies.getOrNull(Prefs.bodyColor(this))
+        val pick = bodies.getOrNull(Prefs.bodyColor(this))?.takeIf { it.second == body }
         val ink = pick?.third ?: if (ColorUtils.calculateLuminance(body) > 0.45) 0xFF1E1E22.toInt() else 0xFFF6F3EE.toInt()
         splitInk = ink
         val soft = if (ColorUtils.calculateLuminance(body) > 0.45) 0x1F000000 else 0x29FFFFFF
@@ -1420,10 +1426,29 @@ open class MainActivity : ControllerActivity() {
 
     // ───────────────────────── ジャケット画像と背景の色
 
+    /** いま流しているプレイリストに付いている絵。なければ null（曲のジャケットを出す） */
+    private fun currentPic(): Scenery? {
+        if ((controller?.mediaItemCount ?: 0) == 0) return null
+        val id = Prefs.queueList(this)
+        return if (id < 0) null else Scenery.of(findList(id)?.pic)
+    }
+
     private fun updateArt(c: Player?) {
         val m = c?.mediaMetadata
-        val data = m?.artworkData
         val seed = "${m?.title ?: ""}"
+        val pic = currentPic()
+        shownPic = pic
+        if (pic != null) {
+            // プレイリストの絵：曲が変わっても同じ絵のまま
+            val key = "pic:${pic.key}".hashCode()
+            artSeed = seed
+            if (key == artKey) applyArtToViews() else {
+                artKey = key
+                setArt(pic.bitmap(900), pic.tint)
+            }
+            return
+        }
+        val data = m?.artworkData
         val key = data?.contentHashCode() ?: (seed.hashCode() xor 0x5bd1e995)
         if (key == artKey) {
             applyArtToViews()
@@ -1448,7 +1473,7 @@ open class MainActivity : ControllerActivity() {
         art = b
         if (t != null) { lastTint = t; lastTintKey = artKey }
         applyArtToViews()
-        if (splitAuto && t != null) applySplitBody(t.glow)
+        if (splitCard != null && (t != null || !splitAuto)) applySplitBody(splitColor())
         if (ui.jacket && t != null) {
             glow?.setTint(t, true)
             setBars(t.bg)
@@ -1771,7 +1796,8 @@ open class MainActivity : ControllerActivity() {
                     showLists()
                 }
             }
-            card.addView(MosaicView(this, !ui.jacket).apply { set(songsOf(pl)) }, lin(MATCH, WRAP))
+            val pic = Scenery.of(pl.pic)
+            card.addView(if (pic != null) sceneryImage(pic, 480, 12f) else MosaicView(this, !ui.jacket).apply { set(songsOf(pl)) }, lin(MATCH, WRAP))
             card.addView(tv(15f, ui.ink, bold = true).apply {
                 text = pl.name; maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             }, lin(MATCH, WRAP).apply { topMargin = px(10f) })
@@ -1814,6 +1840,12 @@ open class MainActivity : ControllerActivity() {
             }
         }, lin(WRAP, WRAP).apply { marginStart = px(8f) })
         head.addView(r1, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+
+        // 絵を決める場所はここだけ。横向きは高さが足りないので、再生ボタンと同じ行に置く
+        val pic = Scenery.of(p.pic)
+        val picBtn = pill("絵：${pic?.label ?: "曲のジャケット"}", false, if (land) 44f else 40f) { picDialog(p) }
+        if (land) r1.addView(picBtn, lin(WRAP, WRAP).apply { marginStart = px(8f) })
+        else head.addView(picBtn, lin(WRAP, WRAP).apply { topMargin = px(8f) })
 
         val r2 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         r2.addView(pill("＋ 曲を追加", false, 40f) {
@@ -2080,6 +2112,70 @@ open class MainActivity : ControllerActivity() {
         }
         d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
         d.show()
+    }
+
+    private fun sceneryImage(s: Scenery, size: Int, radius: Float): View = SquareImage(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        setImageBitmap(s.bitmap(size))
+        outlineProvider = roundOutline(pxf(radius))
+        clipToOutline = true
+    }
+
+    /**
+     * プレイリストの絵を選ぶ。曲に合わせて変わるもの（ジャケット）と、ずっと同じもの（風景）を並べる。
+     */
+    private fun picDialog(p: Playlist) {
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(18f), px(10f), px(18f), px(6f))
+        }
+        var dlg: AlertDialog? = null
+        fun choose(key: String) {
+            p.pic = key
+            savePlaylists()
+            updateArt(controller)
+            if (Prefs.queueList(this) == p.id) controller?.mediaMetadata?.let { WallpaperHelper.apply(this, it, force = true) }
+            dlg?.dismiss()
+            showLists()
+        }
+        fun head(t: String, top: Float) = col.addView(tv(12.5f, 0xFFB5B0BB.toInt(), bold = true).apply {
+            text = t
+            setPadding(px(4f), px(top), 0, px(6f))
+        })
+        fun card(key: String, label: String, picture: View): View {
+            val on = p.pic == key
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(7f), px(7f), px(7f), px(9f))
+                background = pressable(roundRect(if (on) 0x26FFFFFF else 0, pxf(16f), px(if (on) 2f else 1f), if (on) ui.accent else 0x33FFFFFF), pxf(16f))
+                contentDescription = label + if (on) "（選択中）" else ""
+                setOnClickListener { choose(key) }
+                addView(picture, lin(MATCH, WRAP))
+                addView(tv(13f, 0xFFF2EFE9.toInt(), bold = on).apply {
+                    text = label
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                }, lin(MATCH, WRAP).apply { topMargin = px(7f) })
+            }
+        }
+        val per = if (land) 4 else 2
+        fun grid(cards: List<View>) = cards.chunked(per).forEach { line ->
+            val r = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (i in 0 until per) {
+                val v = line.getOrNull(i) ?: View(this)
+                r.addView(v, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(8f) })
+            }
+            col.addView(r, lin(MATCH, WRAP).apply { bottomMargin = px(8f) })
+        }
+        head("曲に合わせて変わる", 0f)
+        grid(listOf(card("", "曲のジャケット", MosaicView(this, !ui.jacket).apply { set(songsOf(p)) })))
+        head("ずっと同じ", 6f)
+        grid(Scenery.ALL.map { card(it.key, it.label, sceneryImage(it, 320, 11f)) })
+        dlg = dialog()
+            .setTitle("「${p.name}」の絵")
+            .setView(ScrollView(this).apply { addView(col) })
+            .setNegativeButton("閉じる", null)
+            .show()
     }
 
     /** 曲タブで長押ししたとき：どのプレイリストに入れるか選ぶ */
@@ -2724,7 +2820,7 @@ open class MainActivity : ControllerActivity() {
                 text = when (curStyle) {
                     "cd" -> "CD：ふたの中で、今の曲のジャケットを刷ったCDが回ります。手前の液晶に曲の番号と残り時間。"
                     "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面。上の銀色のキーは押し込まれます。横向きでは、触るまでカセットだけを表示します。"
-                    "split" -> "分割：1枚の板に、題名・ジャケット・再生・タイマー・進み具合の目盛り。板の色はふだんジャケットに合わせて変わります。タイマーの数字と目盛りの色で、作業中か休憩中かがわかります。数字をタップするとタイマー画面へ。"
+                    "split" -> "分割：1枚の板に、題名・ジャケット・再生・タイマー・進み具合の目盛り。板の色はふだんジャケットに合わせて変わります。プレイリストに風景の絵を付けると、その絵の色が優先されます。タイマーの数字と目盛りの色で、作業中か休憩中かがわかります。数字をタップするとタイマー画面へ。"
                     else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
                 } + "\nタイマーと曲は連動しています。再生ボタンや絵・ジャケットをタップすると、タイマーと曲がいっしょに始まり、いっしょに止まります。"
                 setLineSpacing(0f, 1.4f)
@@ -3243,7 +3339,7 @@ open class MainActivity : ControllerActivity() {
             var name = im.name
             var k = 2
             while (lists.any { it.name == name }) name = "${im.name} ($k)".also { k++ }
-            val np = Playlist(PlaylistStore.nextId(lists), name, im.songs.distinctBy { it.id }.map { Entry(it.id, it.key) }.toMutableList())
+            val np = Playlist(PlaylistStore.nextId(lists), name, im.songs.distinctBy { it.id }.map { Entry(it.id, it.key) }.toMutableList(), im.pic)
             lists.add(np)
             missing += im.missing
         }
@@ -3311,6 +3407,8 @@ open class MainActivity : ControllerActivity() {
         refreshTimer()
         if (tab == Tab.NOW && timerOn) refreshNowTimer()
         val c = controller ?: return
+        // タイマーが作業と休憩のプレイリストを切り替えたときや、絵を選び直したときに追いつく
+        if (currentPic() !== shownPic) updateArt(c)
         val dur = c.duration
         val pos = c.currentPosition
         val frac = if (dur > 0) pos.toFloat() / dur else 0f

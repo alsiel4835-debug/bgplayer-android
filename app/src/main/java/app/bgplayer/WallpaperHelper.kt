@@ -17,14 +17,19 @@ object WallpaperHelper {
 
     fun apply(context: Context, meta: MediaMetadata, force: Boolean = false) {
         if (!Prefs.wallpaper(context)) return
-        val data = meta.artworkData ?: return
-        val key = data.contentHashCode()
+        // プレイリストに絵が付いているときは、ジャケットの代わりにその絵を使う
+        val pic = Scenery.current(context)
+        val data = meta.artworkData
+        if (pic == null && data == null) return
+        val key = pic?.key?.hashCode() ?: data.contentHashCode()
         if (!force && key == lastKey) return
         lastKey = key
         val app = context.applicationContext
         Thread {
             try {
-                val art = BitmapFactory.decodeByteArray(data, 0, data.size) ?: return@Thread
+                val art = pic?.bitmap(900)
+                    ?: data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    ?: return@Thread
                 val dm = app.resources.displayMetrics
                 val w = dm.widthPixels
                 val h = dm.heightPixels
