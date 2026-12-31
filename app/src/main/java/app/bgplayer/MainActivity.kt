@@ -157,6 +157,7 @@ open class MainActivity : ControllerActivity() {
     private var barsSince = 0L
     // 画面の端（切り欠きの横）まで使っているか
     private var edgeOn = false
+    private var edgePad: View? = null // 切り欠きを避けて余白をとる部品（横向きのジャケット＋パネル）
     private var overlayAsked = false
     // 画面を消さない・明るさ
     private var keepShown: Boolean? = null
@@ -440,7 +441,7 @@ open class MainActivity : ControllerActivity() {
         comboBar = null
         fuseView = null; fuseInfo = null; fuseBtn = null; fuseTimerTxt = null; fuseSongTxt = null; fuseSeed = null
         linkBtn = null; linkShown = null; fuseTimerBar = null; tapeKeyViews = emptyList(); tapeKeysShown = null
-        splitAuto = false; splitCard = null; splitPills = emptyList(); splitTicks = emptyList(); splitLit = -1
+        splitAuto = false; splitCard = null; edgePad = null; splitPills = emptyList(); splitTicks = emptyList(); splitLit = -1
         main.removeCallbacks(tapeHide); tapeParts = emptyList(); tapeBare = true
         tmInfo = null; tmCycle = null; tmModes = emptyList(); tmBtn = null; tmNote = null; tmSong = null; tmMusic = null; tmToday = null
         main.removeCallbacks(disarm)
@@ -766,12 +767,15 @@ open class MainActivity : ControllerActivity() {
     /** 分割の板を画面の端まで広げるか（横向きで全画面表示のとき） */
     private fun edgeSplit() = land && timerOn && nowStyle() == "split" && Prefs.immersive(this)
 
+    /** ジャケット＋パネルの横向き（タイマーなし・全画面表示のとき）：絵を切り欠きの横まで敷く */
+    private fun edgeOver() = land && !timerOn && over && Prefs.immersive(this)
+
     /**
-     * 分割の横向きのときだけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
+     * 分割とジャケット＋パネルの横向きのときだけ、カメラの切り欠きの横（ふだんは黒い帯になるところ）まで画面を使う。
      * ほかの画面では元に戻して、文字やボタンが切り欠きにかからないようにする。
      */
     private fun applyEdge() {
-        val on = tab == Tab.NOW && edgeSplit()
+        val on = tab == Tab.NOW && (edgeSplit() || edgeOver())
         if (on != edgeOn) {
             edgeOn = on
             WindowCompat.setDecorFitsSystemWindows(window, !on)
@@ -784,7 +788,7 @@ open class MainActivity : ControllerActivity() {
             }
             applyImmersive(this)
         }
-        if (on) splitCard?.let { ViewCompat.requestApplyInsets(it) }
+        if (on) (splitCard ?: edgePad)?.let { ViewCompat.requestApplyInsets(it) }
     }
 
     /** 分割の板を塗る（文字とボタンの色は、板の明るさに合わせて白か黒） */
@@ -1230,15 +1234,20 @@ open class MainActivity : ControllerActivity() {
         showTab(Tab.SONGS)
     }
 
-    /** 5 ジャケット＋パネル：ぼかしたジャケットを画面いっぱいに敷き、大きなジャケットの手前に半透明の操作パネルを重ねる */
+    /**
+     * 5 ジャケット＋パネル：大きなジャケットの手前に、半透明の操作パネルを重ねる。
+     * 縦向きは、ぼかしたジャケットを背景に敷く。横向きは、ジャケットの絵そのものを画面いっぱいに敷く。
+     */
     private fun buildOverNow(): View {
         val root = FrameLayout(this)
-        overBg = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (!land) {
+            overBg = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            root.addView(overBg, FrameLayout.LayoutParams(MATCH, MATCH))
+            root.addView(View(this).apply { setBackgroundColor(0x4D000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
         }
-        root.addView(overBg, FrameLayout.LayoutParams(MATCH, MATCH))
-        root.addView(View(this).apply { setBackgroundColor(0x4D000000) }, FrameLayout.LayoutParams(MATCH, MATCH))
 
         val panel = FrameLayout(this).apply {
             background = roundRect(0x99101418.toInt(), pxf(26f), px(1f), 0x40FFFFFF)
@@ -1247,9 +1256,11 @@ open class MainActivity : ControllerActivity() {
         }
         val art = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            outlineProvider = roundOutline(pxf(18f))
-            clipToOutline = true
-            elevation = pxf(14f)
+            if (!land) {
+                outlineProvider = roundOutline(pxf(18f))
+                clipToOutline = true
+                elevation = pxf(14f)
+            }
             contentDescription = "ジャケット（タップで操作パネルを隠す・出す）"
             jacketArt = this
             setOnClickListener {
@@ -1264,31 +1275,40 @@ open class MainActivity : ControllerActivity() {
                 }
             }
         }
+        if (land) {
+            // 絵を画面いっぱいに（比率は保ち、はみ出す上下は切れる）。パネルは右側に重ね、絵のタップで隠せる
+            root.addView(art, FrameLayout.LayoutParams(MATCH, MATCH))
+            panel.isClickable = true // パネルの余白を触っても、後ろの絵のタップにしない
+            val front = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(20f), px(16f), px(20f), px(16f))
+                addView(View(this@MainActivity), lin(0, 1, 0.9f))
+                addView(panel, lin(0, WRAP, 1.1f))
+            }
+            if (edgeOver()) {
+                edgePad = front
+                ViewCompat.setOnApplyWindowInsetsListener(front) { v, ins ->
+                    val cut = ins.getInsets(WindowInsetsCompat.Type.displayCutout())
+                    v.setPadding(px(20f) + cut.left, px(16f), px(20f) + cut.right, px(16f))
+                    ins
+                }
+            }
+            root.addView(front, FrameLayout.LayoutParams(MATCH, MATCH))
+            return root
+        }
         val box = SquareBox(this).apply {
             clipChildren = false
             clipToPadding = false
-            addView(art, FrameLayout.LayoutParams(WRAP, WRAP,
-                if (land) Gravity.CENTER_VERTICAL or Gravity.END else Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
+            addView(art, FrameLayout.LayoutParams(WRAP, WRAP, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
         }
-        val content = if (land) {
-            LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                clipChildren = false
-                setPadding(px(20f), px(16f), px(20f), px(16f))
-                addView(box, lin(0, MATCH, 0.85f))
-                // パネルをジャケットの右側に少し重ねる
-                addView(panel, lin(0, WRAP, 1.15f).apply { marginStart = -px(40f) })
-            }
-        } else {
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                clipChildren = false
-                setPadding(px(18f), px(18f), px(18f), px(12f))
-                addView(box, lin(MATCH, 0, 1f))
-                // パネルをジャケットの下の部分に重ねる
-                addView(panel, lin(MATCH, WRAP).apply { topMargin = -px(56f) })
-            }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+            setPadding(px(18f), px(18f), px(18f), px(12f))
+            addView(box, lin(MATCH, 0, 1f))
+            // パネルをジャケットの下の部分に重ねる
+            addView(panel, lin(MATCH, WRAP).apply { topMargin = -px(56f) })
         }
         root.addView(content, FrameLayout.LayoutParams(MATCH, MATCH))
         return root
