@@ -39,6 +39,15 @@ object ScoreOpts {
         "move", "1本の動き方", 2, listOf("きびきび", "ばね", "ゆったり", "はじく"),
         listOf("さっと伸びて、少し行きすぎて戻る。", "大きく行きすぎて、何度かはずむ。", "ゆっくり伸びて、ゆっくり戻る。", "一瞬で伸びて、すっと戻る。")
     )
+    private val ONOFF = listOf("オフ", "オン")
+    val TEMPO = Knob(
+        "tempo", "テンポに合わせて速く動かす", 0, ONOFF,
+        listOf("どの曲も同じ速さで動く。", "音の細かい曲ほど、伸び縮みが速くなる。ゆっくりした曲は変わらない。（「きびきび」「はじく」はもともと速いので、変わらない）")
+    )
+    val SENSE = Knob(
+        "sense", "小さな強弱を大きく見せる", 0, ONOFF,
+        listOf("強弱の差が小さい所は、動きも小さい。", "静かな曲や、強弱の差が小さい曲でも、大きく伸び縮みする。にぎやかな曲では動きが増える。")
+    )
     val SPREAD = Knob(
         "spread", "まわりへの伝わり方", 0, listOf("伝わらない", "となりも引っぱる", "波紋", "いっせいに"),
         listOf("鳴った線だけが動く。", "鳴った線につられて、両どなりも少し伸びる。", "鳴った所から、輪にそって左右へ広がっていく。", "グループの全部の線が、そろって動く。")
@@ -64,10 +73,12 @@ object ScoreOpts {
 
     val PARTS = listOf(
         "形" to listOf(GROUPS, LINES, SHAPE, LINK),
-        "動き" to listOf(REACH, MOVE, SPREAD, TURN, LAP),
+        "動き" to listOf(REACH, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
     val ALL = PARTS.flatMap { it.second }
+    /** 組み合わせを選んでも変えない、独立したオン・オフ */
+    private val LOOKS = ALL - listOf(TEMPO, SENSE)
 
     /** いまの組み合わせでは効かないつまみは出さない */
     fun shown(c: Context, k: Knob) = when (k) {
@@ -79,6 +90,7 @@ object ScoreOpts {
     /** できあいの組み合わせ（書いていないつまみは標準） */
     val PRESETS: List<Pair<String, Map<Knob, Int>>> = listOf(
         "標準" to emptyMap(),
+        "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "和音が図形に" to mapOf(LINK to 6, LINES to 16),
         "水面" to mapOf(LINK to 4, SPREAD to 2, ROLE to 1, LINES to 24),
         "熱" to mapOf(LINK to 4, SPREAD to 1, ROLE to 2, LINES to 22, REACH to 130),
@@ -89,11 +101,11 @@ object ScoreOpts {
 
     fun apply(c: Context, p: Map<Knob, Int>) {
         val e = sp(c).edit()
-        for (k in ALL) e.putInt(k.key, p[k] ?: k.std)
+        for (k in LOOKS) e.putInt(k.key, p[k] ?: k.std)
         e.apply()
     }
 
-    fun isPreset(c: Context, p: Map<Knob, Int>) = ALL.all { it.get(c) == (p[it] ?: it.std) }
+    fun isPreset(c: Context, p: Map<Knob, Int>) = LOOKS.all { it.get(c) == (p[it] ?: it.std) }
 
     fun describe(c: Context) = "【楽譜の設定】\n" + ALL.filter { shown(c, it) }.joinToString("\n") { "${it.label}：${it.text(it.get(c))}" }
 

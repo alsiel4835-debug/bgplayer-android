@@ -39,6 +39,11 @@ class SoundLevels {
     private val rows = Array(ROWS) { FloatArray(BANDS) }
     private val low = FloatArray(BANDS) { 70f }
     private val high = FloatArray(BANDS) { 170f }
+    // 「小さな強弱を大きく見せる」用：直前の数秒だけを基準にしたもの
+    private val lowNear = FloatArray(BANDS) { 70f }
+    private val highNear = FloatArray(BANDS) { 170f }
+    /** 小さな強弱を大きく見せる */
+    var fine = false
     private var top = 40f
     private var last = -1L // 最後に調べた区切りの番号
     private var first = -1L
@@ -56,9 +61,11 @@ class SoundLevels {
     // 曲の性格（やわらかい・激しい）の見積もり
     private val flux = FloatArray(23)
     private val share = FloatArray(23)
+    private val jump = FloatArray(23) // 全体の強さに対して、急に増えた分の割合
     private var fluxN = 0L
     private var fluxMean = 0f
     private var rate = 0f
+    private var beats = 0f // rate のうち、はっきりした鳴り始めだけ（持続音のゆれを、速い曲と間違えないように）
     private var hard = 0f
     private var hardN = 0
     private var heard = 0f
@@ -72,8 +79,13 @@ class SoundLevels {
             return (1.05f - r / 7f - hard * 0.75f).coerceIn(0f, 1f)
         }
 
+    /** 1秒あたりの音の鳴り始めの数。聴き始めの数秒は、まだ分からないので控えめに出す */
+    val pace get() = beats / max(0.05f, 1f - exp(-heard / 12f)) * min(1f, heard / 3f)
+
     fun newSong() {
-        rate = 0f; hard = 0f; hardN = 0; heard = 0f; fluxN = 0; fluxMean = 0f; age = 0f
+        // 前の曲が大きな音でも、静かな曲が小さく出ないようにする
+        top = 2f; envTop = 0.01f; envMean = 0.01f
+        rate = 0f; beats = 0f; hard = 0f; hardN = 0; heard = 0f; fluxN = 0; fluxMean = 0f; age = 0f
     }
 
     /** いま鳴っている所まで調べを進める。音の写しが無ければ false */
@@ -109,7 +121,9 @@ class SoundLevels {
         val z = (p - f).toFloat()
         val a = rows[(f % ROWS).toInt()][b]
         val c = if (f + 1 <= last) rows[((f + 1) % ROWS).toInt()][b] else a
-        val v = ((a * (1 - z) + c * z - low[b]) / max(45f, high[b] - low[b])).coerceIn(0f, 1.1f)
+        val now = a * (1 - z) + c * z
+        if (fine) return ((now - lowNear[b]) / max(20f, highNear[b] - lowNear[b])).coerceIn(0f, 1.1f).pow(1.15f)
+        val v = ((now - low[b]) / max(45f, high[b] - low[b])).coerceIn(0f, 1.1f)
         return v.pow(1.35f)
     }
 
@@ -129,8 +143,9 @@ class SoundLevels {
         env += (rms / envTop - env) * min(1f, dt * 10f)
         push += ((rms / max(0.005f, envMean)).coerceAtMost(2.5f) - push) * min(1f, dt * 5f)
 
-        top = max(8f, top * exp(-dt / 40f))
+        top = max(2f, top * exp(-dt / 40f))
         var fl = 0f
+        var sum = 0.001f
         for (q in 0 until BANDS) {
             val a = edge[q]
             val b = edge[q + 1]
@@ -148,6 +163,7 @@ class SoundLevels {
             val g = ln(1f + m * 4f)
             if (g > prev[q]) fl += g - prev[q]
             prev[q] = g
+            sum += g
             spec[q] = m
         }
         var all = 1f
@@ -167,19 +183,24 @@ class SoundLevels {
             low[q] += if (v > low[q]) quick * 0.35f else -quick * 0.65f
             if (v > high[q]) high[q] += (v - high[q]) * 0.35f else high[q] -= quick * 0.05f
             high[q] = max(high[q], low[q] + 45f)
+            lowNear[q] += if (v > lowNear[q]) quick * 0.8f else -quick * 1.5f
+            if (v > highNear[q]) highNear[q] += (v - highNear[q]) * 0.35f else highNear[q] -= quick * 0.3f
+            highNear[q] = max(highNear[q], lowNear[q] + 20f)
         }
-        beat(fl, (hi / all * 4.2f).coerceIn(0f, 1f), dt)
+        beat(fl, fl / sum, (hi / all * 4.2f).coerceIn(0f, 1f), dt)
     }
 
     /** 音の鳴り始めを数えて、曲の性格を見積もる */
-    private fun beat(fl: Float, hi: Float, dt: Float) {
+    private fun beat(fl: Float, rise: Float, hi: Float, dt: Float) {
         heard += dt
         val n = flux.size
         flux[(fluxN % n).toInt()] = fl
         share[(fluxN % n).toInt()] = hi
+        jump[(fluxN % n).toInt()] = rise
         fluxN++
         fluxMean += (fl - fluxMean) * max(1f / fluxN, dt / 20f)
         rate *= exp(-dt / 12f)
+        beats *= exp(-dt / 12f)
         if (fluxN < n) return
         val c = fluxN - 1 - n / 2
         val v = flux[(c % n).toInt()]
@@ -188,6 +209,7 @@ class SoundLevels {
         for (d in -2..2) if (flux[((c + d) % n).toInt()] > v) return
         if (v > s / n * 1.3f + fluxMean * 0.1f && env > 0.02f) {
             rate += 1f / 12f
+            if (jump[(c % n).toInt()] > 0.1f) beats += 1f / 12f
             hardN++
             hard += (share[((c + 3) % n).toInt()] - hard) / min(hardN, 60)
         }

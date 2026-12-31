@@ -22,6 +22,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
@@ -74,6 +75,7 @@ class ScoreView(context: Context) : FuseView(context) {
 
     // つまみ（変わったら reload）
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
+    private var tempo = false; private var haste = 1f // 曲の細かさに合わせた、動きの速さ（1＝選んだ動き方のまま）
     private var reach = 1f; private var move = 0; private var spread = 0
     private var turn = 0; private var lap = 60; private var role = 0; private var byArea = true; private var colorN = 3
     private var pal = IntArray(0)
@@ -103,6 +105,7 @@ class ScoreView(context: Context) : FuseView(context) {
         groups = ScoreOpts.GROUPS.get(c); lineN = ScoreOpts.LINES.get(c)
         shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c)
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
+        tempo = ScoreOpts.TEMPO.get(c) == 1; levels.fine = ScoreOpts.SENSE.get(c) == 1
         turn = ScoreOpts.TURN.get(c); lap = ScoreOpts.LAP.get(c)
         role = ScoreOpts.ROLE.get(c); byArea = ScoreOpts.PICK.get(c) == 0; colorN = ScoreOpts.COLORS.get(c)
         palFor = null
@@ -172,6 +175,11 @@ class ScoreView(context: Context) : FuseView(context) {
         if (abs(turnSpeed - spin) < .01f) turnSpeed = spin
         rot = (rot + TAU / lap * dt * turnSpeed * if (turn == 3 && heard) levels.push else 1f) % TAU
 
+        val want = if (tempo) 1f + 3f * ((levels.pace - 2f) / 4f).coerceIn(0f, 1f) else 1f
+        haste += (want - haste) * min(1f, dt * 1.5f)
+        // 速くしすぎない（いちばん速くても「きびきび」と同じくらい）
+        val quick = min(haste, max(1f, sqrt(PULL[0] / PULL[move])))
+
         val amount = if (motion) 1f else .4f
         var busy = turnSpeed > 0f || linkAlpha < 1f || nextSoft >= 0f
         var lead: Line? = null
@@ -186,7 +194,7 @@ class ScoreView(context: Context) : FuseView(context) {
                 for (k in 0 until 8) {
                     val up = y[i] > q.x
                     val pull = if (move == 3 && !up) 120f else PULL[move]
-                    q.u += ((y[i] - q.x) * pull - q.u * (if (up) DRAG_UP else DRAG_DOWN)[move]) * h
+                    q.u += ((y[i] - q.x) * pull * quick * quick - q.u * (if (up) DRAG_UP else DRAG_DOWN)[move] * quick) * h
                     q.x += q.u * h
                 }
                 if (abs(q.x) > .003f || abs(q.u) > .01f) busy = true
