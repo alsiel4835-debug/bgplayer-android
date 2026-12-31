@@ -40,6 +40,7 @@ object ScoreOpts {
         listOf("さっと伸びて、少し行きすぎて戻る。", "大きく行きすぎて、何度かはずむ。", "ゆっくり伸びて、ゆっくり戻る。", "一瞬で伸びて、すっと戻る。")
     )
     private val ONOFF = listOf("オフ", "オン")
+    val CALM = Knob("calm", "静かな曲をおだやかに見せる", 60, min = 0, max = 100, step = 10, unit = "%")
     val TEMPO = Knob(
         "tempo", "テンポに合わせて速く動かす", 0, ONOFF,
         listOf("どの曲も同じ速さで動く。", "音の細かい曲ほど、伸び縮みが速くなる。ゆっくりした曲は変わらない。（「きびきび」「はじく」はもともと速いので、変わらない）")
@@ -73,12 +74,12 @@ object ScoreOpts {
 
     val PARTS = listOf(
         "形" to listOf(GROUPS, LINES, SHAPE, LINK),
-        "動き" to listOf(REACH, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
+        "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
     val ALL = PARTS.flatMap { it.second }
-    /** 組み合わせを選んでも変えない、独立したオン・オフ */
-    private val LOOKS = ALL - listOf(TEMPO, SENSE)
+    /** 組み合わせを選んでも変えない、独立したつまみ */
+    private val LOOKS = ALL - listOf(TEMPO, SENSE, CALM)
 
     /** いまの組み合わせでは効かないつまみは出さない */
     fun shown(c: Context, k: Knob) = when (k) {

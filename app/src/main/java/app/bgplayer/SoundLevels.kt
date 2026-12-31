@@ -55,6 +55,18 @@ class SoundLevels {
         private set
     var push = 1f
         private set
+    private var power = 0f
+    private var bright = 0f
+    private var powerN = 0
+    /**
+     * いまの激しさ（0＝ささやくような音、1＝大きくてにぎやか）。
+     * level() は曲の中での強弱にそろえてあるので、曲どうしの違いはこちらで見る。数秒かけて変わる。
+     */
+    val energy: Float
+        get() {
+            val loud = ((10f * log10(power + 1e-9f) + 30f) / 17f).coerceIn(0f, 1f) // -30dB〜-13dB
+            return (loud * 0.7f + bright * 0.3f).coerceIn(0f, 1f)
+        }
     private var envTop = 0.05f
     private var envMean = 0.05f
 
@@ -84,6 +96,7 @@ class SoundLevels {
 
     fun newSong() {
         // 前の曲が大きな音でも、静かな曲が小さく出ないようにする
+        powerN = 0
         top = 2f; envTop = 0.01f; envMean = 0.01f
         rate = 0f; beats = 0f; hard = 0f; hardN = 0; heard = 0f; fluxN = 0; fluxMean = 0f; age = 0f
     }
@@ -143,6 +156,11 @@ class SoundLevels {
         env += (rms / envTop - env) * min(1f, dt * 10f)
         push += ((rms / max(0.005f, envMean)).coerceAtMost(2.5f) - push) * min(1f, dt * 5f)
 
+        powerN++
+        // 大きくなるときは早め、静かになるときはゆっくり
+        val pw = rms * rms
+        power += (pw - power) * max(1f / powerN, dt / if (pw > power) 2.5f else 5f)
+
         top = max(2f, top * exp(-dt / 40f))
         var fl = 0f
         var sum = 0.001f
@@ -187,7 +205,9 @@ class SoundLevels {
             if (v > highNear[q]) highNear[q] += (v - highNear[q]) * 0.35f else highNear[q] -= quick * 0.3f
             highNear[q] = max(highNear[q], lowNear[q] + 20f)
         }
-        beat(fl, fl / sum, (hi / all * 4.2f).coerceIn(0f, 1f), dt)
+        val share = (hi / all * 4.2f).coerceIn(0f, 1f)
+        bright += (share - bright) * max(1f / powerN, dt / 5f)
+        beat(fl, fl / sum, share, dt)
     }
 
     /** 音の鳴り始めを数えて、曲の性格を見積もる */

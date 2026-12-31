@@ -76,6 +76,7 @@ class ScoreView(context: Context) : FuseView(context) {
     // つまみ（変わったら reload）
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
     private var tempo = false; private var haste = 1f // 曲の細かさに合わせた、動きの速さ（1＝選んだ動き方のまま）
+    private var calm = 0f; private var gain = 1f // 静かな曲で動きを小さくする割合と、いまの倍率
     private var reach = 1f; private var move = 0; private var spread = 0
     private var turn = 0; private var lap = 60; private var role = 0; private var byArea = true; private var colorN = 3
     private var pal = IntArray(0)
@@ -105,6 +106,7 @@ class ScoreView(context: Context) : FuseView(context) {
         groups = ScoreOpts.GROUPS.get(c); lineN = ScoreOpts.LINES.get(c)
         shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c)
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
+        calm = ScoreOpts.CALM.get(c) / 100f
         tempo = ScoreOpts.TEMPO.get(c) == 1; levels.fine = ScoreOpts.SENSE.get(c) == 1
         turn = ScoreOpts.TURN.get(c); lap = ScoreOpts.LAP.get(c)
         role = ScoreOpts.ROLE.get(c); byArea = ScoreOpts.PICK.get(c) == 0; colorN = ScoreOpts.COLORS.get(c)
@@ -175,12 +177,15 @@ class ScoreView(context: Context) : FuseView(context) {
         if (abs(turnSpeed - spin) < .01f) turnSpeed = spin
         rot = (rot + TAU / lap * dt * turnSpeed * if (turn == 3 && heard) levels.push else 1f) % TAU
 
-        val want = if (tempo) 1f + 3f * ((levels.pace - 2f) / 4f).coerceIn(0f, 1f) else 1f
+        val quiet = calm * (1f - levels.energy)
+        if (heard) gain += (1f - .85f * quiet - gain) * min(1f, dt * 2f)
+        // 静かな曲は、細かい音でもあまり急がせない
+        val want = if (tempo) 1f + 3f * ((levels.pace - 2f) / 4f).coerceIn(0f, 1f) * (1f - quiet) else 1f
         haste += (want - haste) * min(1f, dt * 1.5f)
         // 速くしすぎない（いちばん速くても「きびきび」と同じくらい）
         val quick = min(haste, max(1f, sqrt(PULL[0] / PULL[move])))
 
-        val amount = if (motion) 1f else .4f
+        val amount = (if (motion) 1f else .4f) * gain
         var busy = turnSpeed > 0f || linkAlpha < 1f || nextSoft >= 0f
         var lead: Line? = null
         for (r in s.rings) {
@@ -450,7 +455,7 @@ class ScoreView(context: Context) : FuseView(context) {
 
     /** となりの線まで、波とふくらみでつなぐ */
     private fun wave(c: Canvas, q: Line, e: Line, b: Float, soft: Float, col: Int, alpha: Float) {
-        val loud = if (playing) levels.env else 0f
+        val loud = if (playing) levels.env * gain else 0f
         val wide = abs(b - q.a)
         val n = max(.5f, (wide * (1.1f + q.zz * 1.5f)).roundToInt().toFloat())
         val am = min(.055f, .09f * wide) * (.6f + q.zz * .6f) * (.7f + loud)
