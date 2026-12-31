@@ -44,6 +44,52 @@ object Updater {
         null
     }
 
+    /** 公開されている最新版の変更メモ（CHANGELOG.md）。取れなければ null */
+    fun latestNotes(): String? = try {
+        val conn = open(BASE + "CHANGELOG.md?t=" + System.currentTimeMillis())
+        try {
+            if (conn.responseCode != 200) null
+            else conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /** このアプリに入っている変更メモ */
+    fun bundledNotes(c: Context): String? = try {
+        c.assets.open("CHANGELOG.md").bufferedReader().use { it.readText() }
+    } catch (e: Exception) {
+        null
+    }
+
+    // 1行の形：- **版46**　変更点 ／ - **版38**（保存版）　変更点 ／ - **版11〜13**　変更点
+    private val noteLine = Regex("^- \\*\\*版(\\d+)(?:〜(\\d+))?\\*\\*(（[^）]*）)?[\\s　]*(.*)$")
+
+    /** 変更メモから、from より新しく to までの版だけを取り出して読みやすくする。なければ空 */
+    fun notesBetween(md: String, from: Long, to: Long): String = md.lines().mapNotNull { line ->
+        val m = noteLine.find(line.trim()) ?: return@mapNotNull null
+        val first = m.groupValues[1].toLong()
+        val last = m.groupValues[2].toLongOrNull() ?: first
+        if (last > from && first <= to) pretty(m) else null
+    }.joinToString("\n\n")
+
+    /** 変更メモ全体を、日付の見出しつきで読みやすくする */
+    fun allNotes(md: String): String = md.lines().mapNotNull { line ->
+        val m = noteLine.find(line.trim())
+        when {
+            m != null -> pretty(m)
+            line.startsWith("## ") -> "── ${line.removePrefix("## ").trim()} ──"
+            else -> null
+        }
+    }.joinToString("\n\n")
+
+    private fun pretty(m: MatchResult): String {
+        val (first, last, mark, text) = m.destructured
+        return "版$first${if (last.isEmpty()) "" else "〜$last"}$mark\n$text"
+    }
+
     /** 最新版の APK をアプリ専用の一時フォルダにダウンロードする。progress は 0〜100（大きさ不明なら -1） */
     fun download(c: Context, progress: (Int) -> Unit): File? {
         val dir = File(c.cacheDir, "update").apply { mkdirs() }

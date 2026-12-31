@@ -3227,6 +3227,8 @@ open class MainActivity : ControllerActivity() {
         })
         col.addView(pill("更新を確認", false, 44f) { checkUpdate() },
             lin(WRAP, WRAP).apply { setMargins(px(18f), px(4f), px(18f), 0) })
+        col.addView(pill("変更点を見る", false, 44f) { showNotes() },
+            lin(WRAP, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
 
         section("ライブラリ")
         col.addView(tv(14f, ui.ink).apply {
@@ -3389,19 +3391,31 @@ open class MainActivity : ControllerActivity() {
         Thread {
             val latest = Updater.latestVersion()
             val now = Updater.installedVersion(this)
+            // 変更点が取れなくても、更新はいつもどおりできる
+            val notes = if (latest != null && latest > now) Updater.latestNotes()?.let { Updater.notesBetween(it, now, latest) }.orEmpty() else ""
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 when {
                     latest == null -> toast("確認できませんでした。インターネットにつながっているか確かめてください")
                     latest <= now -> dialog().setTitle("最新版です").setMessage("いまの版（$now）が最新です。").setPositiveButton("OK", null).show()
                     else -> dialog().setTitle("新しい版があります")
-                        .setMessage("いまの版：$now\n新しい版：$latest\n\nダウンロードしてインストールしますか？プレイリストや設定はそのまま残ります。")
+                        .setMessage("いまの版：$now\n新しい版：$latest\n\nダウンロードしてインストールしますか？プレイリストや設定はそのまま残ります。" +
+                            if (notes.isEmpty()) "" else "\n\n【変更点】\n\n$notes")
                         .setPositiveButton("更新する") { _, _ -> startUpdate() }
                         .setNegativeButton("あとで", null)
                         .show()
                 }
             }
         }.start()
+    }
+
+    /** これまでの変更点（アプリに入っている変更メモ）を出す。インターネットは使わない */
+    private fun showNotes() {
+        val text = Updater.bundledNotes(this)?.let { Updater.allNotes(it) }.orEmpty()
+        dialog().setTitle("変更点")
+            .setMessage(text.ifEmpty { "変更点を読み込めませんでした" })
+            .setPositiveButton("閉じる", null)
+            .show()
     }
 
     private fun startUpdate() {

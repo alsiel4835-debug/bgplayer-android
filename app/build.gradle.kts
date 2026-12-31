@@ -30,6 +30,9 @@ android {
         }
     }
 
+    // 変更メモ（CHANGELOG.md）をアプリに入れて、設定の「変更点を見る」で読めるようにする
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -43,6 +46,12 @@ android {
         jvmTarget = "17"
     }
 }
+
+val copyChangelog by tasks.registering(Copy::class) {
+    from(rootProject.file("CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+tasks.named("preBuild") { dependsOn(copyChangelog) }
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")

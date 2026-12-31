@@ -13,10 +13,10 @@
 
 ## ビルドと更新
 
-- `main` に入ると GitHub Actions（`.github/workflows/build.yml`）が `assembleDebug` でビルドし、Releases の `latest` に `BgPlayer.apk` と `version.txt` を置く。1〜3分かかる。
+- `main` に入ると GitHub Actions（`.github/workflows/build.yml`）が `assembleDebug` でビルドし、Releases の `latest` に `BgPlayer.apk`・`version.txt`・`CHANGELOG.md` を置く。1〜3分かかる。
 - 版番号（`versionCode`）は Actions の実行回数。手では変えない。
 - スマホ側は、アプリの「設定」→「更新を確認」で入る（`Updater.kt`）。**main に入れるまで、スマホには届かない。**
-- **版を出すたびに `CHANGELOG.md` に1〜2行書き足す**（日本語、新しい版が上、日付は日本時間）。版番号は、いまの最新版（`version.txt`）の次の番号。アプリの変更と同じコミットに入れる。
+- **版を出すたびに `CHANGELOG.md` に1〜2行書き足す**（日本語、新しい版が上、日付は日本時間）。版番号は、いまの最新版（`version.txt`）の次の番号。アプリの変更と同じコミットに入れる。このファイルはアプリにも入り、設定の「変更点を見る」と「更新を確認」に出る。`- **版46**　変更点` の形を変えると読めなくなる（`Updater.kt` の `noteLine`）。
 - 別ブランチで作業したら、main に取り込むところまで案内する。
 - 説明文だけの変更は、コミットの題名に `[skip ci]` を付けると余計な版が増えない。
 - `app/debug.keystore` は上書き更新のための固定の署名鍵（作者の了解のうえで置いてある）。**消さない・作り直さない。** 変わると、アンインストールしないと更新できなくなる。
