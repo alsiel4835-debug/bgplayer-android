@@ -93,14 +93,14 @@ object ScoreOpts {
     private val ONOFF = listOf("オフ", "オン")
     val CALM = Knob("calm", "静かな曲をおだやかに見せる", 60, min = 0, max = 100, step = 10, unit = "%")
     val SWAY = Knob(
-        "sway", "円のふるえ", 0, listOf("しない", "音の強さで", "音の高さで", "強さと高さで"),
+        "sway", "円の大きくなり方", 0, listOf("しない", "音の強さで", "音の高さで", "強さと高さで"),
         listOf(
-            "円は丸いまま。", "弦をはじいたように、強く鳴るほど大きくふるえる。波の数は変わらない。",
-            "低い音は大きくゆるい波、高い音は細かい波になる。鳴っている間の大きさは、ほぼ同じ。",
-            "高さで波の細かさ、強さで大きさが変わる。いちばん表情が出る。"
+            "円の大きさは、ほとんど変わらない。", "強く鳴るほど、どの円もそろって中心から外へ大きくなる。",
+            "いちばん鳴っている高さの円が大きくなる。内側が低い音、外側が高い音。",
+            "円ごとに、その高さの音が強いほど大きくなる。いちばん表情が出る。"
         )
     )
-    val SWAY_SIZE = Knob("swaySize", "円のふるえの大きさ", 50, min = 10, max = 100, step = 10, unit = "%")
+    val SWAY_SIZE = Knob("swaySize", "円の大きくなる幅", 50, min = 10, max = 100, step = 10, unit = "%")
     val TEMPO = Knob(
         "tempo", "テンポに合わせて速く動かす", 0, ONOFF,
         listOf("どの曲も同じ速さで動く。", "音の細かい曲ほど、伸び縮みが速くなる。ゆっくりした曲は変わらない。（「きびきび」「はじく」はもともと速いので、変わらない）")
@@ -157,12 +157,12 @@ object ScoreOpts {
         "標準" to emptyMap(),
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
-        "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
-        "標準4・棒は透明" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
-        "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
-        "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準4・棒は透明" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
-        "ふるえる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
+        "広がる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
