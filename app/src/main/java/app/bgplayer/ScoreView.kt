@@ -69,6 +69,8 @@ class ScoreView(context: Context) : FuseView(context) {
         val trail = FloatArray(TRAIL)
         /** 円の大きくなり方：いまの強さ（0〜1）と、それで外へ動いた分 */
         var grow = 0f
+        var turn = 0f // いまの回転
+        val wrap = FloatArray(WRAP) // 「円にまとう」糸の、1周の場所ごとの強さ
         var out = 0f
         /** ほかの円の使い方：高さ6つに分けた強さ、ならした強さ、星の位置、傾きの向き、音名ごとの強さ */
         val form = FloatArray(SPLIT)
@@ -270,7 +272,7 @@ class ScoreView(context: Context) : FuseView(context) {
             r.mean = sum / r.lines.size
             if (run) r.trail[to] = max(r.trail[to], min(1f, raw.average().toFloat() * 2.2f))
         }
-        if (link == 6 && bindLines(s, heard, dt)) busy = true
+        if ((link == 6 || link == 8) && bindLines(s, heard, dt)) busy = true
         if (ringUse >= 5) stepRings(s, run, heard, amount, dt)
         if (sway != 0 && growRings(s, heard, amount, dt)) busy = true
         for (r in s.rings) for (q in r.lines) {
@@ -285,7 +287,9 @@ class ScoreView(context: Context) : FuseView(context) {
         bond = if (!tieVolume) 1f else if (heard) levels.volume else bond
         val cut = .22f * (.35f + .65f * bond)
         val all = s.rings.flatMap { it.lines }
-        val on = all.filter { it.x > cut }.sortedByDescending { it.x }.take(5 + (3.4f * bond).toInt())
+        // 「円にまとう」は円ごとに4本まで、「鳴った線どうし」は全体で選ぶ
+        val on = if (link == 8) s.rings.flatMap { r -> r.lines.filter { it.x > cut }.sortedByDescending { it.x }.take(4) }
+            else all.filter { it.x > cut }.sortedByDescending { it.x }.take(5 + (3.4f * bond).toInt())
         var busy = false
         for (q in all) {
             val want = if (q in on) min(1f, (q.now - cut) / (cut * 1.1f)) else 0f
@@ -493,8 +497,87 @@ class ScoreView(context: Context) : FuseView(context) {
         if (link == 7) across(c, s)
     }
 
-    /** ひとつの輪と、その線・つなぎ */
+    /** ひとつの輪。「円にまとう」糸は、裏に回った所を先に、手前の所をあとに描く */
     private fun ring(c: Canvas, s: Sheet, j: Int) {
+        if (link != 8) { hoops(c, s, j); return }
+        measure(s.rings[j])
+        weave(c, s.rings[j], j, false)
+        hoops(c, s, j)
+        weave(c, s.rings[j], j, true)
+    }
+
+    /**
+     * 糸の強さを、円の1周の場所ごとに決める。鳴っている音どうしを、円の近いほうの道のりで結ぶ。
+     * 糸の通り道はいつも同じで、濃さだけが変わるので、結ぶ相手が変わっても急に動かない。
+     */
+    private fun measure(r: Ring) {
+        r.wrap.fill(0f)
+        val on = r.lines.filter { it.tied > .02f }
+        for (i in on.indices) for (k in 0 until i) {
+            val a = (on[i].angle / TAU % 1f + 1f) % 1f
+            val b = (on[k].angle / TAU % 1f + 1f) % 1f
+            var from = a
+            var len = (b - a + 1f) % 1f
+            if (len > .5f) { from = b; len = 1f - len }
+            val v = min(on[i].tied, on[k].tied) * (1f - .5f * len)
+            val n = (len * WRAP).toInt()
+            val i0 = (from * WRAP).toInt()
+            for (x in 0..n) {
+                val edge = min(1f, min(x, n - x) / 9f) // 両端は細くしぼる
+                val q = (i0 + x) % WRAP
+                r.wrap[q] = max(r.wrap[q], v * (.25f + .75f * edge))
+            }
+        }
+    }
+
+    /** 円に巻きつく糸。front：手前を通る所だけ／裏を通る所だけ を描く */
+    private fun weave(c: Canvas, r: Ring, j: Int, front: Boolean) {
+        var red = 0f; var green = 0f; var blue = 0f; var all = 0f
+        for (q in r.lines) if (q.tied > .02f) {
+            val col = if (role == 4) part(1) else q.color
+            red += Color.red(col) * q.tied; green += Color.green(col) * q.tied; blue += Color.blue(col) * q.tied; all += q.tied
+        }
+        if (all <= 0f) return
+        val col = Color.rgb((red / all).toInt(), (green / all).toInt(), (blue / all).toInt())
+        val mid = r.rNow - .011f
+        val strong = min(1f, .35f + .85f * bond) * if (front) 1f else .4f
+        for (h in 0 until 3) { // 糸は3本。巻く回数と大きさを少しずつ変えて、そろいすぎないようにする
+            val turns = 9 + 2 * j + h * 2
+            val shift = h * TAU / 3 + j
+            val high = wrapHigh * (1f - .17f * h)
+            for (i in 0 until WRAP) {
+                val v = r.wrap[i]
+                if (v < .04f) continue
+                val p0 = TAU * turns * i / WRAP + shift
+                if ((cos(p0 + TAU * turns * .5f / WRAP) > 0f) != front) continue
+                val p1 = TAU * turns * (i + 1) / WRAP + shift
+                val a0 = TAU * i / WRAP + r.turn
+                val a1 = TAU * (i + 1) / WRAP + r.turn
+                val r0 = (mid + high * (.3f + .7f * v) * sin(p0)) * s2
+                val r1 = (mid + high * (.3f + .7f * r.wrap[(i + 1) % WRAP]) * sin(p1)) * s2
+                val x0 = cx + cos(a0) * r0; val y0 = cy + sin(a0) * r0
+                val x1 = cx + cos(a1) * r1; val y1 = cy + sin(a1) * r1
+                val k = min(LEVELS - 1, (v * LEVELS).toInt())
+                val g = ticks[k]
+                if (look == 5) {
+                    val w = s2 * (.016f - .009f * bond)
+                    for (q in 0 until 1 + (v * (1f + 3f * bond)).roundToInt()) {
+                        if (tickN[k] + 2 > g.size) break
+                        val o = (i * 7 + q * 3 + j * 211 + h * 97) and 1023
+                        val t = noise[o]
+                        g[tickN[k]++] = x0 + (x1 - x0) * t + (noise[(o + 1) and 1023] - .5f) * w
+                        g[tickN[k]++] = y0 + (y1 - y0) * t + (noise[(o + 2) and 1023] - .5f) * w
+                    }
+                } else if (tickN[k] + 4 <= g.size) {
+                    g[tickN[k]++] = x0; g[tickN[k]++] = y0; g[tickN[k]++] = x1; g[tickN[k]++] = y1
+                }
+            }
+        }
+        for (k in 0 until LEVELS) flush(c, k, col, min(1f, (k + .7f) / LEVELS * 1.15f) * strong * FADE_LINK[fade])
+    }
+
+    /** 輪そのものと、その線・つなぎ */
+    private fun hoops(c: Canvas, s: Sheet, j: Int) {
         val r = s.rings[j]
         links(c, s, r, j)
         if (bars) for (q in r.lines) spoke(c, q, r.rNow)
@@ -530,6 +613,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private val tickN = IntArray(LEVELS)
     private val whole = FloatArray(ScoreMap.BINS)
     private val want = FloatArray(SPLIT)
+    private var wrapHigh = .05f // 糸が円から離れる幅（となりの円の糸とからまりすぎない大きさ）
 
     /** 円の色。v は強さ（0〜1）：色の役割が輪ごとに決まっていないときは、強いほど目立つ色にする */
     private fun ringColor(s: Sheet, j: Int, v: Float): Int = if (fixed) part(j) else when (role) {
@@ -912,7 +996,7 @@ class ScoreView(context: Context) : FuseView(context) {
     }
 
     /** 線の長さ・向き・色を決める */
-    /** 「音名の縦幅」で縦棒が透明のとき、空いた所いっぱいに広げた輪の場所 */
+    /** 「音名の縦幅」「円にまとう」で縦棒が透明のとき、空いた所いっぱいに広げた輪の場所 */
     private fun wideAt(j: Int, n: Int) = when {
         sway != 0 -> if (n < 2) .6f else .5f + .26f * j / (n - 1) // 大きくなる分を空けておく
         n < 2 -> .7f
@@ -921,10 +1005,10 @@ class ScoreView(context: Context) : FuseView(context) {
 
     private fun place(s: Sheet) {
         val n = s.rings.size
-        val wide = !bars && ringUse == 13
+        val wide = !bars && (ringUse == 13 || link == 8)
         // 円の大きくなり方。内側の円が外側を追い越さず、画面からもはみ出さないようにする
         fun stretch(at: (Int) -> Float, put: (Int, Float) -> Unit) {
-            val gap = if (n < 2) 0f else (at(1) - at(0)) * .5f
+            val gap = if (n < 2) 0f else (at(1) - at(0)) * if (link == 8) .85f else .5f
             var last = 0f
             for (j in 0 until n) {
                 var p = at(j)
@@ -935,11 +1019,13 @@ class ScoreView(context: Context) : FuseView(context) {
         }
         val roots = FloatArray(n)
         stretch({ s.rings[it].r + .022f * s.rings[it].mean }) { j, p -> roots[j] = p; s.rings[j].rNow = p; s.rings[j].out = p - s.rings[j].r }
+        wrapHigh = if (n < 2) .1f else min(.1f, .62f * if (wide) wideAt(1, n) - wideAt(0, n) else s.rings[1].r - s.rings[0].r)
         if (wide) stretch({ wideAt(it, n) }) { j, p -> s.rings[j].rNow = p }
         s.rings.forEachIndexed { j, r ->
             // 円を広げても、縦棒の場所（＝つなぎの形）は変えない
             val root = min(roots[j], .8f)
             val turnBy = if (turn == 0) 0f else if (turn == 2 && j % 2 == 1) -rot else rot
+            r.turn = turnBy
             for (q in r.lines) {
                 val room = .97f - root - q.rest
                 val y = r.len * .8f * max(-.08f, q.x) * reach / room
@@ -1245,6 +1331,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private companion object {
         const val GRAINS = 340
         const val LEVELS = 8
+        const val WRAP = 480 // 「円にまとう」糸の、1周の細かさ
         const val SPLIT = 6 // 輪の受け持つ高さを、いくつに分けて見るか
         const val TRAIL = 200
         const val TRAIL_SEC = 10f

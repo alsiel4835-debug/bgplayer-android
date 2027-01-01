@@ -74,11 +74,12 @@ object ScoreOpts {
     )
     val LINK = Knob(
         "link", "つなぎ方", 0,
-        listOf("曲にまかせる", "となりへ", "となりへ波で", "つながない", "面で囲む", "星形に", "鳴った線どうし", "グループをまたぐ"),
+        listOf("曲にまかせる", "となりへ", "となりへ波で", "つながない", "面で囲む", "星形に", "鳴った線どうし", "グループをまたぐ", "円にまとう"),
         listOf(
             "静かな曲は波、激しい曲はまっすぐ。", "外まわりの形が見える。", "外まわりがやわらかく見える。", "1本1本の動きだけを見る。",
             "グループごとの広がりが、面の大きさで見える。", "いくつか先の線とつなぐ。網目のような模様になる。",
-            "いま鳴っている線だけを結ぶ。和音や重なりが図形になる。", "内側と外側の線を結ぶ。低い音と高い音の関係が見える。"
+            "いま鳴っている線だけを結ぶ。和音や重なりが図形になる。", "内側と外側の線を結ぶ。低い音と高い音の関係が見える。",
+            "鳴った音から音へ、円に沿って糸が巻きつく。ジャケットの前は横切らない。"
         )
     )
     val TIE = Knob(
@@ -149,7 +150,7 @@ object ScoreOpts {
     fun shown(c: Context, k: Knob) = when (k) {
         LAP -> TURN.get(c) != 0
         SWAY_SIZE -> SWAY.get(c) != 0
-        TIE -> LINK.get(c) == 6
+        TIE -> LINK.get(c) == 6 || LINK.get(c) == 8
         PLATE -> FILTER.get(c) in 3..4
         POWER -> FILTER.get(c) != 0
         COLORS -> HUE.get(c) == 1 || ROLE.get(c) !in listOf(3, 5, 6)
@@ -167,6 +168,7 @@ object ScoreOpts {
         "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
         "広がる円" to mapOf(GROUPS to 4, HUE to 1, LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
+        "円にまとう" to mapOf(GROUPS to 4, BAR to 1, HUE to 1, LINES to 16, SHAPE to 0, INK to 5, LINK to 8, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
