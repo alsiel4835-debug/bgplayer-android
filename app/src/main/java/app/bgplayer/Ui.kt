@@ -38,6 +38,8 @@ object Looks {
     const val MIX = "mix"
     const val OVER = "over"
     const val SCORE = "score"
+    /** 7 楽譜・円の操作：ボタンも円に沿って並ぶ楽譜。つまみは 6 とは別に覚える */
+    const val ORBIT = "orbit"
 
     /** 1 レコード：黒い盤とオレンジのラベル */
     val record = Colors(

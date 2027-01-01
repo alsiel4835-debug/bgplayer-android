@@ -228,7 +228,7 @@ open class MainActivity : ControllerActivity() {
         val look = Prefs.look(this)
         mix = look == Looks.MIX
         over = look == Looks.OVER
-        ui = if (look == Looks.JACKET || mix || over) Looks.jacket else if (look == Looks.SCORE) Looks.score else Looks.record
+        ui = if (look == Looks.JACKET || mix || over) Looks.jacket else if (look == Looks.SCORE || look == Looks.ORBIT) Looks.score else Looks.record
         baseUi = ui
         timerOn = Prefs.timerOn(this) || lockMode
         savedInstanceState?.let { s ->
@@ -804,7 +804,9 @@ open class MainActivity : ControllerActivity() {
 
     /** t の画面に出す案。楽譜を出していないとき・ロック画面版・「今のまま」なら空 */
     private fun skinFor(t: Tab): String {
-        if (t != Tab.NOW || lockMode || !scoreShown()) return Skins.NONE
+        if (t != Tab.NOW || lockMode) return Skins.NONE
+        if (ScoreOpts.orbit(this)) return Skins.ARC
+        if (!scoreShown()) return Skins.NONE
         return Lab.SKIN.get(this)
     }
 
@@ -3611,7 +3613,7 @@ open class MainActivity : ControllerActivity() {
         listOf(
             Looks.RECORD to "1 レコード", Looks.JACKET to "4 ジャケット色",
             Looks.MIX to "1+4 ミックス", Looks.OVER to "5 ジャケット＋パネル",
-            Looks.SCORE to "6 楽譜"
+            Looks.SCORE to "6 楽譜", Looks.ORBIT to "7 楽譜・円の操作"
         ).forEachIndexed { i, (key, label) ->
             if (i % 2 == 0) {
                 looks = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(8f)) }
@@ -3644,7 +3646,7 @@ open class MainActivity : ControllerActivity() {
         }
         // 数が半端なときは、右の空きを埋めて大きさをそろえる
         if (looks.childCount == 1) looks.addView(View(this), lin(0, 1, 1f).apply { marginStart = px(8f) })
-        if (cur == Looks.SCORE && !timerOn) scoreButton(col)
+        if ((cur == Looks.SCORE || cur == Looks.ORBIT) && !timerOn) scoreButton(col)
 
         section("タイマー")
         col.addView(Switch(this).apply {
@@ -3678,10 +3680,14 @@ open class MainActivity : ControllerActivity() {
             })
             val curStyle = Prefs.comboStyle(this)
             val styles = listOf(
-                "ring" to "リング", "cd" to "CD", "tape" to "カセット", "split" to "分割", "score" to "楽譜"
+                "ring" to "リング", "cd" to "CD", "tape" to "カセット", "split" to "分割", "score" to "楽譜", Looks.ORBIT to "楽譜・円の操作"
             )
-            val chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(4f)) }
+            var chips = LinearLayout(this)
             styles.forEachIndexed { i, (key, label) ->
+                if (i % 3 == 0) {
+                    chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(px(16f), 0, px(16f), px(6f)) }
+                    col.addView(chips)
+                }
                 val on = curStyle == key
                 chips.addView(tv(13f, if (on) ui.onAccent else ui.ink, bold = true).apply {
                     text = label
@@ -3696,10 +3702,9 @@ open class MainActivity : ControllerActivity() {
                             showTab(Tab.SETTINGS)
                         }
                     }
-                }, lin(0, WRAP, 1f).apply { if (i > 0) marginStart = px(6f) })
+                }, lin(0, WRAP, 1f).apply { if (i % 3 > 0) marginStart = px(6f) })
             }
-            col.addView(chips)
-            if (curStyle == "score") scoreButton(col)
+            if (curStyle == "score" || curStyle == Looks.ORBIT) scoreButton(col)
             if (curStyle == "split") {
                 // 分割の本体の色
                 val curBody = Prefs.bodyColor(this)
@@ -3776,6 +3781,7 @@ open class MainActivity : ControllerActivity() {
                     "cd" -> "CD：ふたの中で、今の曲のジャケットを刷ったCDが回ります。手前の液晶に曲の番号と残り時間。"
                     "tape" -> "カセット：ラベルが今の曲のジャケット。左のリールのテープが残り時間で、休憩中はB面。上の銀色のキーは押し込まれます。横向きでは、触るまでカセットだけを表示します。"
                     "split" -> "分割：1枚の板に、題名・ジャケット・再生・タイマー・進み具合の目盛り。板の色はふだんジャケットに合わせて変わります。プレイリストに風景の絵を付けると、その絵の色が優先されます。タイマーの数字と目盛りの色で、作業中か休憩中かがわかります。数字をタップするとタイマー画面へ。"
+                    Looks.ORBIT -> "楽譜・円の操作：音に合わせて伸び縮みする楽譜のまわりに、ボタンも円に沿って並びます。線の形や色は「楽譜」とは別に覚えます。ジャケットのふちの細い輪がタイマーの残り時間です。"
                     "score" -> "楽譜：ジャケットのまわりの線が、流れている音に合わせて伸び縮みします。内側の輪が低い音、外側が高い音。線の色はジャケットから選びます。ジャケットのふちの細い輪がタイマーの残り時間です。"
                     else -> "リング：外の輪がタイマーの残り時間、盤のまわりの白い点が曲の進み具合です。"
                 } + "\nタイマーと曲は連動しています。再生ボタンや絵・ジャケットをタップすると、タイマーと曲がいっしょに始まり、いっしょに止まります。"
@@ -4156,7 +4162,7 @@ open class MainActivity : ControllerActivity() {
 
     /** 設定画面のデザイン見本 */
     private inner class LookPreview(private val key: String) : View(this@MainActivity) {
-        private val jacket = key != Looks.RECORD && key != Looks.SCORE
+        private val jacket = key != Looks.RECORD && key != Looks.SCORE && key != Looks.ORBIT
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
 
@@ -4196,6 +4202,31 @@ open class MainActivity : ControllerActivity() {
                 c.drawRoundRect(r, h * 0.08f, h * 0.08f, p)
                 p.color = Color.WHITE
                 c.drawCircle(w / 2, h * 0.82f, h * 0.06f, p)
+            } else if (key == Looks.ORBIT) {
+                // 丸いジャケット・広がる円・円に沿って並ぶボタン
+                p.color = ScoreColors.PAPER
+                c.drawRoundRect(r, pxf(12f), pxf(12f), p)
+                val cx = w / 2
+                val cy = h * 0.4f
+                val rr = h * 0.15f
+                c.save()
+                c.clipPath(android.graphics.Path().apply { addCircle(cx, cy, rr, android.graphics.Path.Direction.CW) })
+                c.drawBitmap(Art.scene(0, 256), null, RectF(cx - rr, cy - rr, cx + rr, cy + rr), p)
+                c.restore()
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = pxf(1.2f)
+                for ((i, col) in intArrayOf(0xFFFF8A5C.toInt(), 0xFF3FB3B8.toInt(), 0xFFF6C89A.toInt()).withIndex()) {
+                    p.color = col
+                    c.drawCircle(cx, cy, rr * (1.3f + 0.35f * i), p)
+                }
+                p.color = 0xFFF3F0E8.toInt()
+                for (i in -2..2) {
+                    val a = Math.toRadians(90.0 - i * 26)
+                    val far = rr * 2.95f
+                    p.style = if (i == 0) Paint.Style.STROKE else Paint.Style.FILL
+                    c.drawCircle(cx + far * Math.cos(a).toFloat(), cy + far * Math.sin(a).toFloat(), pxf(if (i == 0) 7f else 2.4f), p)
+                }
+                p.style = Paint.Style.FILL
             } else if (key == Looks.SCORE) {
                 // 黒い紙・丸いジャケット・まわりの線
                 p.color = ScoreColors.PAPER

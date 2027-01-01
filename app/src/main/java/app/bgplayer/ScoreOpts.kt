@@ -12,13 +12,20 @@ object ScoreOpts {
         val min: Int = 0, val max: Int = 0, val step: Int = 1, val unit: String = ""
     ) {
         fun get(c: Context): Int {
-            val v = sp(c).getInt(key, std)
+            val v = sp(c).getInt(at(c), first(c))
             return if (names.isEmpty()) v.coerceIn(min, max) else if (v in names.indices) v else std
         }
 
-        fun set(c: Context, v: Int) = sp(c).edit().putInt(key, v).apply()
+        fun set(c: Context, v: Int) = sp(c).edit().putInt(at(c), v).apply()
+        /** 保存する場所。「7 楽譜・円の操作」の分は「6 楽譜」と別 */
+        fun at(c: Context) = if (orbit(c)) "orbit:$key" else key
+        /** まだ何も選んでいないときの値 */
+        private fun first(c: Context) = if (orbit(c)) ORBIT[this] ?: std else std
         fun text(v: Int) = if (names.isEmpty()) "$v$unit" else names[v]
     }
+
+    /** いまの再生中の画面が「7 楽譜・円の操作」か */
+    fun orbit(c: Context) = (if (Prefs.timerOn(c)) Prefs.comboStyle(c) else Prefs.look(c)) == Looks.ORBIT
 
     fun sp(c: Context): SharedPreferences = c.getSharedPreferences("score", Context.MODE_PRIVATE)
 
@@ -157,6 +164,12 @@ object ScoreOpts {
         else -> true
     }
 
+    /** 「7 楽譜・円の操作」の最初の設定（書いていないつまみは標準） */
+    private val ORBIT = mapOf(
+        LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 80, SWAY to 3, SWAY_SIZE to 30,
+        ROLE to 2, HUE to 1, PICK to 1, COLORS to 4, CALM to 70, SENSE to 1, TEMPO to 1
+    )
+
     /** できあいの組み合わせ（書いていないつまみは標準） */
     val PRESETS: List<Pair<String, Map<Knob, Int>>> = listOf(
         "標準" to emptyMap(),
@@ -165,6 +178,7 @@ object ScoreOpts {
         "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "標準5" to mapOf(BAR to 1, LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "標準6" to mapOf(LINES to 16, SHAPE to 0, INK to 5, FILTER to 3, POWER to 40, LINK to 6, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準7" to ORBIT,
         "標準4・棒は透明" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
@@ -185,7 +199,7 @@ object ScoreOpts {
 
     fun apply(c: Context, p: Map<Knob, Int>) {
         val e = sp(c).edit()
-        for (k in LOOKS) e.putInt(k.key, p[k] ?: k.std)
+        for (k in LOOKS) e.putInt(k.at(c), p[k] ?: k.std)
         e.apply()
     }
 
