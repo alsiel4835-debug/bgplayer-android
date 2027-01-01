@@ -49,6 +49,7 @@ class ScoreView(context: Context) : FuseView(context) {
         var u = 0f
         var hit = 0f
         var lead = 0f
+        var tied = 0f // 「鳴った線どうし」のつなぎに加わっている強さ（0〜1）
         // 描くたびに決まるもの
         var a = 0f
         var inner = 0f
@@ -94,6 +95,8 @@ class ScoreView(context: Context) : FuseView(context) {
     private var shotAt = 0L
     private var sway = 0; private var swaySize = 0f // 円のふるえ
     private var swing = 0f
+    private var tieVolume = true
+    private var bond = 1f // つなぎのしっかりさ（0＝淡くほどける、1＝濃い）
     private var ringUse = 0 // 円の使い方
     private var look = 0; private var fade = 0 // 線の見た目と、外へ行くほど薄くするか
     private var tempo = false; private var haste = 1f // 曲の細かさに合わせた、動きの速さ（1＝選んだ動き方のまま）
@@ -140,7 +143,7 @@ class ScoreView(context: Context) : FuseView(context) {
     fun reload() {
         val c = context
         groups = ScoreOpts.GROUPS.get(c); lineN = ScoreOpts.LINES.get(c)
-        shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c)
+        shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c); tieVolume = ScoreOpts.TIE.get(c) == 1
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
         look = ScoreOpts.INK.get(c); fade = ScoreOpts.FADE.get(c)
         glass = ScoreOpts.FILTER.get(c); power = ScoreOpts.POWER.get(c) / 100f; shotAt = 0L
@@ -260,6 +263,7 @@ class ScoreView(context: Context) : FuseView(context) {
             r.mean = sum / r.lines.size
             if (run) r.trail[to] = max(r.trail[to], min(1f, raw.average().toFloat() * 2.2f))
         }
+        if (link == 6 && bindLines(s, heard, dt)) busy = true
         if (ringUse >= 5) stepRings(s, run, heard, amount, dt)
         if (sway != 0) {
             swing = (swing + dt) % 1000f
@@ -270,6 +274,21 @@ class ScoreView(context: Context) : FuseView(context) {
             q.lead += ((if (on) 1f else 0f) - q.lead) * min(1f, dt * if (on) 16f else 3f)
         }
         if (run || (busy && active)) postInvalidateOnAnimation() else lastAt = 0L
+    }
+
+    /** 「鳴った線どうし」で結ぶ線を選ぶ（強い順に、大きい音で8本、小さい音で5本まで）。静かなときは、短い線も拾い、ゆっくり離す */
+    private fun bindLines(s: Sheet, heard: Boolean, dt: Float): Boolean {
+        bond = if (!tieVolume) 1f else if (heard) levels.volume else bond
+        val cut = .22f * (.35f + .65f * bond)
+        val all = s.rings.flatMap { it.lines }
+        val on = all.filter { it.x > cut }.sortedByDescending { it.x }.take(5 + (3.4f * bond).toInt())
+        var busy = false
+        for (q in all) {
+            val want = if (q in on) min(1f, (q.now - cut) / (cut * 1.1f)) else 0f
+            q.tied += (want - q.tied) * min(1f, dt * if (want > q.tied) 9f else 2.4f + 5f * bond)
+            if (q.tied < .01f) q.tied = 0f else busy = true
+        }
+        return busy
     }
 
     /** 輪 j の受け持つ高さを6つに分けた、それぞれの強さを want に入れる。合計を返す */
@@ -711,7 +730,6 @@ class ScoreView(context: Context) : FuseView(context) {
                     val on = ((v - .2f) / .25f).coerceIn(0f, 1f)
                     part(c, r, radius, (k + .12f) / 12, (k + .88f) / 12, ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, .35f + .65f * v), on), .22f + .73f * on, w1 * (.8f + 4.2f * on * if (n > 3) .7f else 1f), j * 12 + k)
                 }
-                if (j == (if (glass == ScoreFilter.FAR) 0 else n - 1)) names(c, s)
             }
             6 -> if (j == 0) staff(c, r)
             7 -> { // 惑星の軌道
@@ -770,19 +788,6 @@ class ScoreView(context: Context) : FuseView(context) {
             }
             11 -> if (j == 0) tree(c, s, r)
             12 -> if (j == 0) playlist(c, r)
-        }
-    }
-
-    /** 「音名の輪」の外側の文字。鳴っている音だけ明るくする */
-    private fun names(c: Canvas, s: Sheet) {
-        fillP.textAlign = Paint.Align.CENTER
-        fillP.textSize = s2 * .055f
-        for (k in 0 until 12) {
-            var v = 0f
-            for (r in s.rings) v = max(v, r.chroma[k])
-            val a = (k + .5f) / 12 * TAU - TAU / 4
-            ink(fillP, 0xFFF3F0E8.toInt(), .28f + .7f * ((v - .2f) / .25f).coerceIn(0f, 1f))
-            c.drawText(NAMES[k], cx + cos(a) * s2 * .945f, cy + sin(a) * s2 * .945f + s2 * .02f, fillP)
         }
     }
 
@@ -1023,11 +1028,20 @@ class ScoreView(context: Context) : FuseView(context) {
         strokes(a, w1 * k) { c.drawLine(x0, y0, x1, y1, stroke) }
     }
 
-    /** 鳴っている線どうし：強い順に8本までを、互いに結ぶ */
+    /**
+     * 鳴っている線どうしを互いに結ぶ。濃さは曲の音量（bond）で変わる：
+     * 大きいと濃く太い線、小さいと、砂粒なら粒が減ってほどけ、線なら細く淡くなる。
+     */
     private fun chords(c: Canvas, s: Sheet) {
-        val on = s.rings.flatMap { it.lines }.filter { it.x > .22f }.sortedByDescending { it.x }.take(8)
+        val on = s.rings.flatMap { it.lines }.filter { it.tied > .02f }
         for (i in on.indices) for (k in 0 until i) {
-            tie(c, on[i], on[k], .95f * (min(on[i].now, on[k].now) - .22f) / .4f, 1 + on[i].now)
+            val a = on[i]; val b = on[k]
+            val alpha = min(a.tied, b.tied) * min(1f, .3f + .85f * bond)
+            if (alpha < .05f) continue
+            if (look != 5) { tie(c, a, b, alpha, (.45f + .55f * bond) * (1 + max(a.now, b.now))); continue }
+            val col = if (role == 4) part(1) else ScoreColors.mix(a.color, b.color, .5f)
+            val n = (hypot(b.px - a.px, b.py - a.py) / s2 * (34f + 150f * bond) * (.25f + .75f * min(a.tied, b.tied))).toInt() + 3
+            sand(c, a.px, a.py, b.px, b.py, col, min(1f, alpha * 1.25f) * FADE_LINK[fade], n, s2 * (.02f - .012f * bond), ((a.z + b.z) * 499).toInt(), false)
         }
     }
 
@@ -1162,14 +1176,13 @@ class ScoreView(context: Context) : FuseView(context) {
     private val grainN = IntArray(3)
 
     private companion object {
-        const val GRAINS = 96
+        const val GRAINS = 340
         const val LEVELS = 8
         /** 円のふるえ：1周の波の数（低い音→高い音） */
         val WAVES = intArrayOf(3, 5, 8, 12, 17, 23)
         const val TRAIL = 200
         const val TRAIL_SEC = 10f
         const val STAFF_SEC = 14f
-        val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         // 線の見た目ごとの重ね方：太さの倍率、濃さの倍率、…（筆・点・砂粒では、つなぎの線や棒に使う）
         val PASSES = arrayOf(
             floatArrayOf(1f, 1f), floatArrayOf(.5f, .5f), floatArrayOf(7f, .09f, 3.4f, .16f, 1.1f, .65f),

@@ -72,6 +72,10 @@ object ScoreOpts {
             "いま鳴っている線だけを結ぶ。和音や重なりが図形になる。", "内側と外側の線を結ぶ。低い音と高い音の関係が見える。"
         )
     )
+    val TIE = Knob(
+        "tie", "つなぎの濃さ", 1, listOf("いつも同じ", "曲の音量で"),
+        listOf("音量に関係なく、はっきり結ぶ。", "大きい音では濃くしっかり、小さい音では細かくほどけて、淡く余韻を残して消える。")
+    )
     val REACH = Knob("reach", "伸び方", 100, min = 20, max = 200, step = 10, unit = "%")
     val MOVE = Knob(
         "move", "1本の動き方", 2, listOf("きびきび", "ばね", "ゆったり", "はじく"),
@@ -120,7 +124,7 @@ object ScoreOpts {
     val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
 
     val PARTS = listOf(
-        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, LINK),
+        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, LINK, TIE),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, SWAY, SWAY_SIZE, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
@@ -132,6 +136,7 @@ object ScoreOpts {
     fun shown(c: Context, k: Knob) = when (k) {
         LAP -> TURN.get(c) != 0
         SWAY_SIZE -> SWAY.get(c) != 0
+        TIE -> LINK.get(c) == 6
         POWER -> FILTER.get(c) != 0
         COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
         else -> true

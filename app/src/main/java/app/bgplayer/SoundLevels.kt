@@ -66,6 +66,12 @@ class SoundLevels {
             val loud = ((10f * log10(power + 1e-9f) + 30f) / 17f).coerceIn(0f, 1f) // -30dB〜-13dB
             return (loud * 0.7f + bright * 0.3f).coerceIn(0f, 1f)
         }
+    /**
+     * いまの音量（0＝とても小さい、1＝とても大きい）。実際の大きさと、その曲でいちばん大きい所に対する割合を合わせて見る。
+     * 大きくなるときはすぐ、小さくなるときはゆっくり変わる。
+     */
+    var volume = 0f
+        private set
     private var envTop = 0.05f
     private var envMean = 0.05f
 
@@ -95,7 +101,7 @@ class SoundLevels {
 
     fun newSong() {
         // 前の曲が大きな音でも、静かな曲が小さく出ないようにする
-        powerN = 0
+        powerN = 0; volume = 0f
         top = 2f; envTop = 0.01f; envMean = 0.01f
         rate = 0f; beats = 0f; hard = 0f; hardN = 0; heard = 0f; fluxN = 0; fluxMean = 0f; age = 0f
     }
@@ -157,6 +163,11 @@ class SoundLevels {
         envMean += (rms - envMean) * min(1f, dt / 8f)
         env += (rms / envTop - env) * min(1f, dt * 10f)
         push += ((rms / max(0.005f, envMean)).coerceAtMost(2.5f) - push) * min(1f, dt * 5f)
+
+        val real = ((20f * log10(rms + 1e-6f) + 36f) / 24f).coerceIn(0f, 1f) // -36dB〜-12dB
+        val inSong = ((20f * log10(rms / envTop + 1e-6f) + 16f) / 14f).coerceIn(0f, 1f)
+        val vol = real * .65f + inSong * real.coerceAtLeast(.3f) * .35f
+        volume += (vol - volume) * min(1f, dt * if (vol > volume) 7f else 1.8f)
 
         powerN++
         // 大きくなるときは早め、静かになるときはゆっくり
