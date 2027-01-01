@@ -36,6 +36,16 @@ object ScoreOpts {
         "fade", "外へ行くほど薄く", 0, listOf("しない", "少し", "消えるまで"),
         listOf("線の先まで同じ濃さ。", "先のほうが少し薄くなる。つなぎの線も少し薄くなる。", "内側から出て、先は溶けるように消える。つなぎの線はうっすら残る。")
     )
+    val RING = Knob(
+        "ring", "円の使い方", 0, listOf("今のまま", "曲の地図", "音量の弧", "数秒の跡", "1本だけ"),
+        listOf(
+            "グループごとに2本の円。線の土台。",
+            "円の1周が曲の長さ。12時から右回りに、そのときの音の強さを刻む。内側が低い音、外側が高い音。一度聴いた所は曲ごとに覚えていて、次は薄く出る。",
+            "その高さの音が強いほど、12時から弧が長く伸びる。",
+            "10秒で1周しながら、鳴った音を円に残す。古い跡から薄れていく。",
+            "グループごとに1本だけ。ふだんは薄く、鳴ると濃く太くなる。"
+        )
+    )
     val FILTER = Knob(
         "filter", "フィルター（線だけにかかる）", 0, listOf("なし", "ぼかす", "遠くに", "すりガラス", "リブガラス"),
         listOf(
@@ -92,7 +102,7 @@ object ScoreOpts {
     val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
 
     val PARTS = listOf(
-        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, FILTER, POWER, LINK),
+        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, LINK),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
@@ -113,6 +123,7 @@ object ScoreOpts {
         "標準" to emptyMap(),
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
+        "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),

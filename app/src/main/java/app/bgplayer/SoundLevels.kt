@@ -36,6 +36,7 @@ class SoundLevels {
     private var edgeRate = 0
     private val spec = FloatArray(BANDS)
     private val prev = FloatArray(BANDS)
+    private val partPower = FloatArray(ScoreMap.PARTS)
     private val rows = Array(ROWS) { FloatArray(BANDS) }
     private val low = FloatArray(BANDS) { 70f }
     private val high = FloatArray(BANDS) { 170f }
@@ -126,6 +127,9 @@ class SoundLevels {
         return last >= want - 3 && last >= first
     }
 
+    /** 高さを ScoreMap.PARTS 段に分けたときの k 段目の、そろえていない音の強さ（1＝最大） */
+    fun part(k: Int) = partPower[k]
+
     /** 段 b の強さ（0〜1.1）。ago 秒前の音 */
     fun level(b: Int, ago: Float = 0f): Float {
         val p = pos - ago * edgeRate / HOP
@@ -183,6 +187,11 @@ class SoundLevels {
             prev[q] = g
             sum += g
             spec[q] = m
+        }
+        for (k in partPower.indices) {
+            var s = 0f
+            for (q in 2 + 86 * k / partPower.size until 2 + 86 * (k + 1) / partPower.size) s += spec[q] * spec[q]
+            partPower[k] = s / (512f * 512f) // 512＝いちばん大きな純音のときの値
         }
         var all = 1f
         var hi = 0f
