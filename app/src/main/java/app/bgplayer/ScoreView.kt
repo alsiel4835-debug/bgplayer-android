@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
@@ -13,10 +14,12 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.SweepGradient
 import android.os.SystemClock
+import androidx.core.graphics.ColorUtils
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -75,6 +78,10 @@ class ScoreView(context: Context) : FuseView(context) {
 
     // つまみ（変わったら reload）
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
+    private val filter = ScoreFilter()
+    private var glass = 0; private var power = 0f // フィルターの種類と強さ
+    private var shotAt = 0L
+    private var look = 0; private var fade = 0 // 線の見た目と、外へ行くほど薄くするか
     private var tempo = false; private var haste = 1f // 曲の細かさに合わせた、動きの速さ（1＝選んだ動き方のまま）
     private var calm = 0f; private var gain = 1f // 静かな曲で動きを小さくする割合と、いまの倍率
     private var reach = 1f; private var move = 0; private var spread = 0
@@ -106,6 +113,8 @@ class ScoreView(context: Context) : FuseView(context) {
         groups = ScoreOpts.GROUPS.get(c); lineN = ScoreOpts.LINES.get(c)
         shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c)
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
+        look = ScoreOpts.INK.get(c); fade = ScoreOpts.FADE.get(c)
+        glass = ScoreOpts.FILTER.get(c); power = ScoreOpts.POWER.get(c) / 100f; shotAt = 0L
         calm = ScoreOpts.CALM.get(c) / 100f
         tempo = ScoreOpts.TEMPO.get(c) == 1; levels.fine = ScoreOpts.SENSE.get(c) == 1
         turn = ScoreOpts.TURN.get(c); lap = ScoreOpts.LAP.get(c)
@@ -306,18 +315,47 @@ class ScoreView(context: Context) : FuseView(context) {
         // となりの曲の写しを取るとき（ソフトウェア描画）は、動きを進めない
         if (c.isHardwareAccelerated) tick(s)
         place(s)
-        if (link == 6) chords(c, s)
-        if (link == 7) across(c, s)
-        s.rings.forEachIndexed { j, r ->
-            links(c, s, r, j)
-            for (q in r.lines) spoke(c, q, r.rNow)
-            val a = if (role == 0 || role == 4) 1f else .55f
-            ink(stroke, when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
-            stroke.strokeWidth = w1
-            c.drawCircle(cx, cy, s2 * r.rNow, stroke)
-            c.drawCircle(cx, cy, s2 * (r.rNow - .022f), stroke)
+        if (glass == ScoreFilter.NONE) lines(c, s) else {
+            // 加工は軽くないので、1秒に30回くらいまでにする
+            val at = SystemClock.uptimeMillis()
+            if (!c.isHardwareAccelerated || at - shotAt >= 28) {
+                val f = filter.begin(glass, width, height, side)
+                if (glass == ScoreFilter.FAR) {
+                    // 外側の輪から順に描いて、そのたびに奥へ下げる
+                    between(f, s)
+                    for (j in s.rings.indices.reversed()) { ring(f, s, j); filter.back(power) }
+                } else lines(f, s)
+                filter.finish(glass, power)
+                shotAt = if (c.isHardwareAccelerated) at else 0L
+            } else postInvalidateOnAnimation()
+            filter.show(c, glass, power, cx, cy, side, s2)
         }
         jacket(c)
+    }
+
+    private fun lines(c: Canvas, s: Sheet) {
+        between(c, s)
+        for (j in s.rings.indices) ring(c, s, j)
+    }
+
+    /** 輪をまたぐつなぎ */
+    private fun between(c: Canvas, s: Sheet) {
+        if (link == 6) chords(c, s)
+        if (link == 7) across(c, s)
+    }
+
+    /** ひとつの輪と、その線・つなぎ */
+    private fun ring(c: Canvas, s: Sheet, j: Int) {
+        val r = s.rings[j]
+        links(c, s, r, j)
+        for (q in r.lines) spoke(c, q, r.rNow)
+        val a0 = if (role == 0 || role == 4) 1f else .55f
+        // 線をやわらかくしたときは、輪も控えめにする
+        val a = a0 * (if (look == 0) 1f else .6f) * FADE_RING[fade]
+        ink(stroke, when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
+        stroke.strokeWidth = w1
+        c.drawCircle(cx, cy, s2 * r.rNow, stroke)
+        c.drawCircle(cx, cy, s2 * (r.rNow - .022f), stroke)
     }
 
     /** 線の長さ・向き・色を決める */
@@ -341,43 +379,143 @@ class ScoreView(context: Context) : FuseView(context) {
         }
     }
 
+    /** 選んだ「線の見た目」で、線を1本引く。濃さと太さを変えて重ねると、光がにじんで見える */
+    private inline fun strokes(alpha: Float, w: Float, draw: () -> Unit) {
+        val set = PASSES[look]
+        var i = 0
+        while (i < set.size) {
+            stroke.strokeWidth = max(1f, w * set[i])
+            stroke.alpha = (alpha.coerceIn(0f, 1f) * set[i + 1] * 255).toInt()
+            draw()
+            i += 2
+        }
+    }
+
     private fun seg(c: Canvas, a: Float, p: Float, e: Float, off: Float) {
         val x = cos(a); val y = sin(a)
         c.drawLine(cx + (x * p - y * off) * s2, cy + (y * p + x * off) * s2, cx + (x * e - y * off) * s2, cy + (y * e + x * off) * s2, stroke)
     }
 
+    /** 線の根元（t＝0）から先（t＝1）までの濃さ */
+    private fun thin(t: Float) = when (fade) { 0 -> 1f; 1 -> 1f - .7f * t; else -> if (t < .5f) 1f - .6f * t else 1.4f * (1f - t) }
+
     private fun spoke(c: Canvas, q: Line, r1: Float) {
         val on = q.now
         val size = .25f + .75f * on
-        ink(stroke, q.color, .66f + .34f * on)
-        stroke.strokeWidth = w1 * (1 + 1.3f * on)
-        if (q.bar <= .62f) {
-            seg(c, q.a, q.inner, q.outer, 0f)
-            ink(fillP, if (role == 4) part(2) else q.color, .66f + .34f * on)
-            c.drawCircle(q.px, q.py, s2 * (.008f + .012f * size), fillP)
+        val alpha = .66f + .34f * on
+        val w = w1 * (1 + 1.3f * on)
+        val x = cos(q.a); val y = sin(q.a)
+        val x0 = cx + s2 * q.inner * x; val y0 = cy + s2 * q.inner * y
+        if (look == 5) { // 砂粒：線の形によらず、粒だけで描く
+            sand(c, x0, y0, q.px, q.py, q.color, alpha, 40 + (50 * on).toInt(), s2 * (.006f + .012f * on), (q.z * 997).toInt(), true)
             return
         }
-        val w = .009f + .008f * size
-        seg(c, q.a, r1, q.outer, -w)
-        seg(c, q.a, r1, q.outer, w)
-        seg(c, q.a, q.inner, r1, 0f)
-        val x = cos(q.a); val y = sin(q.a)
-        for (p in floatArrayOf(r1 + .006f, q.outer)) {
-            c.drawLine(cx + (x * p + y * w * 2) * s2, cy + (y * p - x * w * 2) * s2, cx + (x * p - y * w * 2) * s2, cy + (y * p + x * w * 2) * s2, stroke)
-        }
-        if (q.bar > .78f && q.zz > .35f) {
-            var p = r1 + .024f
-            while (p < q.outer - .01f) {
-                c.drawLine(cx + (x * p + y * w) * s2, cy + (y * p - x * w) * s2, cx + (x * (p + .012f) - y * w) * s2, cy + (y * (p + .012f) + x * w) * s2, stroke)
-                p += .02f
+        ink(stroke, q.color, 1f)
+        if (fade > 0) stroke.shader = LinearGradient(
+            x0, y0, q.px, q.py,
+            intArrayOf(q.color, ColorUtils.setAlphaComponent(q.color, (thin(.5f) * 255).toInt()), ColorUtils.setAlphaComponent(q.color, (thin(1f) * 255).toInt())),
+            null, Shader.TileMode.CLAMP
+        )
+        if (q.bar <= .62f) {
+            when (look) {
+                3 -> { // 筆：先細りの形を塗る
+                    val a = w * 1.4f; val b = w * .2f
+                    path.rewind()
+                    path.fillType = Path.FillType.WINDING
+                    path.moveTo(x0 - y * a, y0 + x * a)
+                    path.lineTo(q.px - y * b, q.py + x * b)
+                    path.lineTo(q.px + y * b, q.py - x * b)
+                    path.lineTo(x0 + y * a, y0 - x * a)
+                    path.close()
+                    ink(fillP, q.color, alpha)
+                    fillP.shader = stroke.shader
+                    c.drawPath(path, fillP)
+                    fillP.shader = null
+                }
+                4 -> { // 点の列：間かくは同じで、伸びると点が増える
+                    val len = s2 * (q.outer - q.inner)
+                    val gap = s2 * .021f
+                    var d = 0f
+                    while (d < len) {
+                        ink(fillP, q.color, alpha * thin(d / len))
+                        c.drawCircle(x0 + x * d, y0 + y * d, w * .8f, fillP)
+                        d += gap
+                    }
+                }
+                else -> strokes(alpha, w) { seg(c, q.a, q.inner, q.outer, 0f) }
             }
+            stroke.shader = null
+            val tip = alpha * thin(1f)
+            if (look == 3 || tip <= 0f) return
+            val col = if (role == 4) part(2) else q.color
+            val r = s2 * (.008f + .012f * size)
+            if (look == 2) {
+                ink(fillP, col, tip * .12f); c.drawCircle(q.px, q.py, r * 2.6f, fillP)
+                ink(fillP, col, tip * .22f); c.drawCircle(q.px, q.py, r * 1.6f, fillP)
+            }
+            ink(fillP, col, if (look == 1) tip * .6f else tip)
+            c.drawCircle(q.px, q.py, if (look == 0) r else r * .7f, fillP)
+            return
+        }
+        val b = .009f + .008f * size
+        strokes(alpha, w) {
+            seg(c, q.a, r1, q.outer, -b)
+            seg(c, q.a, r1, q.outer, b)
+            seg(c, q.a, q.inner, r1, 0f)
+            for (k in 0..1) {
+                val p = if (k == 0) r1 + .006f else q.outer
+                c.drawLine(cx + (x * p + y * b * 2) * s2, cy + (y * p - x * b * 2) * s2, cx + (x * p - y * b * 2) * s2, cy + (y * p + x * b * 2) * s2, stroke)
+            }
+            if (q.bar > .78f && q.zz > .35f) {
+                var p = r1 + .024f
+                while (p < q.outer - .01f) {
+                    c.drawLine(cx + (x * p + y * b) * s2, cy + (y * p - x * b) * s2, cx + (x * (p + .012f) - y * b) * s2, cy + (y * (p + .012f) + x * b) * s2, stroke)
+                    p += .02f
+                }
+            }
+        }
+        stroke.shader = null
+    }
+
+    /**
+     * 2点の間に粒を散らす。粒の並びは seed で決まっていて、線が伸びると粒の間も伸びる（湧いたり、横に揺れたりしない）。
+     * out なら根元に粒を集め、先をまばらにする
+     */
+    private fun sand(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, alpha: Float, count: Int, wide: Float, seed: Int, out: Boolean) {
+        val dx = x1 - x0; val dy = y1 - y0
+        val len = max(1f, hypot(dx, dy))
+        val n = min(count, GRAINS)
+        grainN.fill(0)
+        for (i in 0 until n) {
+            val u = noise[(seed + i * 3) and 1023]
+            val t = if (out) u.pow(if (fade == 2) 1.7f else 1.25f) else u
+            // 2つの乱数の差：真ん中に多く、端に少ない
+            val side = (noise[(seed + i * 3 + 1) and 1023] - noise[(seed + i * 3 + 2) and 1023]) * wide * if (out) .6f + t else 1f
+            val k = if (!out) 1 else min(2, (t * 3).toInt())
+            val g = grains[k]
+            g[grainN[k]++] = x0 + dx * t - dy / len * side
+            g[grainN[k]++] = y0 + dy * t + dx / len * side
+        }
+        for (k in 0..2) {
+            if (grainN[k] == 0) continue
+            ink(stroke, color, alpha * if (out) thin(k * .33f + .17f) else .8f)
+            stroke.strokeWidth = max(1.5f, w1 * (1f - .14f * k))
+            c.drawPoints(grains[k], 0, grainN[k], stroke)
         }
     }
 
-    private fun tie(c: Canvas, a: Line, b: Line, alpha: Float, k: Float = 1f) {
-        ink(stroke, if (role == 4) part(1) else ScoreColors.mix(a.color, b.color, .5f), alpha)
-        stroke.strokeWidth = w1 * k
-        c.drawLine(a.px, a.py, b.px, b.py, stroke)
+    private fun tie(c: Canvas, a: Line, b: Line, alpha: Float, k: Float = 1f) =
+        join(c, a.px, a.py, b.px, b.py, if (role == 4) part(1) else ScoreColors.mix(a.color, b.color, .5f), alpha, k, ((a.z + b.z) * 499).toInt())
+
+    /** つなぎの線を1本引く */
+    private fun join(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, color: Int, alpha: Float, k: Float, seed: Int) {
+        val a = alpha * FADE_LINK[fade]
+        if (look == 5) {
+            sand(c, x0, y0, x1, y1, color, a, (hypot(x1 - x0, y1 - y0) / s2 * 45).toInt() + 3, s2 * .006f, seed, false)
+            return
+        }
+        ink(stroke, color, 1f)
+        strokes(a, w1 * k) { c.drawLine(x0, y0, x1, y1, stroke) }
     }
 
     /** 鳴っている線どうし：強い順に8本までを、互いに結ぶ */
@@ -413,7 +551,7 @@ class ScoreView(context: Context) : FuseView(context) {
                 l.forEachIndexed { i, q -> if (i == 0) path.moveTo(q.px, q.py) else path.lineTo(q.px, q.py) }
                 path.close()
                 path.addCircle(cx, cy, s2 * r.rNow, Path.Direction.CW)
-                val alpha = .16f + .3f * min(1f, r.mean * 1.6f)
+                val alpha = (.16f + .3f * min(1f, r.mean * 1.6f)) * FADE_LINK[fade]
                 if (role == 0 || role == 4) ink(fillP, if (role == 4) part(1) else part(j), alpha)
                 else {
                     fillP.color = Color.BLACK
@@ -441,12 +579,11 @@ class ScoreView(context: Context) : FuseView(context) {
                     val col = if (role == 4) part(1) else q.color
                     val alpha = (.5f + .45f * max(q.now, e.now)) * linkAlpha
                     if (soft > .5f || (soft > .25f && q.zz > .5f)) {
-                        if (q.zz > .05f && wide < 2.2f) wave(c, q, e, b, soft, col, alpha)
+                        if (q.zz > .05f && wide < 2.2f) wave(c, q, e, b, soft, col, alpha * FADE_LINK[fade])
                     } else if (wide < 1.1f && q.zz < .75f) {
-                        ink(stroke, col, alpha)
-                        stroke.strokeWidth = w1
-                        c.drawLine(q.px, q.py, e.px, e.py, stroke)
-                        if (e.zz > .5f) c.drawLine(e.px, e.py, cx + s2 * .56f * cos(q.a), cy + s2 * .56f * sin(q.a), stroke)
+                        val seed = (q.z * 499).toInt()
+                        join(c, q.px, q.py, e.px, e.py, col, alpha, 1f, seed)
+                        if (e.zz > .5f) join(c, e.px, e.py, cx + s2 * .56f * cos(q.a), cy + s2 * .56f * sin(q.a), col, alpha, 1f, seed + 77)
                     }
                 }
             }
@@ -471,9 +608,8 @@ class ScoreView(context: Context) : FuseView(context) {
             val y = cy + s2 * p * sin(a)
             if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        ink(stroke, col, alpha)
-        stroke.strokeWidth = w1
-        c.drawPath(path, stroke)
+        ink(stroke, col, 1f)
+        strokes(alpha, w1) { c.drawPath(path, stroke) }
         if (fat <= .002f) return
         for (i in steps downTo 0) {
             val f = i / steps.toFloat()
@@ -483,7 +619,7 @@ class ScoreView(context: Context) : FuseView(context) {
             path.lineTo(cx + s2 * p * cos(a), cy + s2 * p * sin(a))
         }
         path.close()
-        ink(fillP, col, alpha)
+        ink(fillP, col, if (look == 0) alpha else alpha * .5f)
         c.drawPath(path, fillP)
     }
 
@@ -515,7 +651,21 @@ class ScoreView(context: Context) : FuseView(context) {
         }
     }
 
+    // 砂粒の置き場所を決める乱数（いつも同じ並び）と、濃さ3段ぶんの座標
+    private val noise = java.util.Random(7).let { r -> FloatArray(1024) { r.nextFloat() } }
+    private val grains = Array(3) { FloatArray(GRAINS * 2) }
+    private val grainN = IntArray(3)
+
     private companion object {
+        const val GRAINS = 96
+        // 線の見た目ごとの重ね方：太さの倍率、濃さの倍率、…（筆・点・砂粒では、つなぎの線や棒に使う）
+        val PASSES = arrayOf(
+            floatArrayOf(1f, 1f), floatArrayOf(.5f, .5f), floatArrayOf(7f, .09f, 3.4f, .16f, 1.1f, .65f),
+            floatArrayOf(.7f, .6f), floatArrayOf(.6f, .45f), floatArrayOf(.6f, .5f)
+        )
+        // 外へ薄くしたときの、つなぎの線と輪の濃さ
+        val FADE_LINK = floatArrayOf(1f, .6f, .3f)
+        val FADE_RING = floatArrayOf(1f, .85f, .7f)
         const val TAU = (2 * PI).toFloat()
         // 1本の動き方（きびきび・ばね・ゆったり・はじく）：引く強さと、伸びるとき・縮むときのブレーキ
         val PULL = floatArrayOf(1100f, 380f, 46f, 3000f)

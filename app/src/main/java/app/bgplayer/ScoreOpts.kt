@@ -25,6 +25,25 @@ object ScoreOpts {
     val GROUPS = Knob("groups", "グループの数", 3, min = 1, max = 5, unit = "つ")
     val LINES = Knob("lines", "線の数（1グループ）", 26, min = 4, max = 36, unit = "本")
     val SHAPE = Knob("shape", "線の形", 1, listOf("曲にまかせる", "丸い点", "二重の棒", "斜線の棒"))
+    val INK = Knob(
+        "ink", "線の見た目", 0, listOf("くっきり", "細く淡い", "にじむ光", "筆", "点の列", "砂粒"),
+        listOf(
+            "はっきりした線。", "細くて、うすい線。", "まわりに光がにじむ、やわらかい線。", "根元が太く、先へ行くほど細くなる。",
+            "小さな点が並んで線になる。", "細かい粒が散らばって線になる。根元は濃く、外へ行くほどまばらになる。"
+        )
+    )
+    val FADE = Knob(
+        "fade", "外へ行くほど薄く", 0, listOf("しない", "少し", "消えるまで"),
+        listOf("線の先まで同じ濃さ。", "先のほうが少し薄くなる。つなぎの線も少し薄くなる。", "内側から出て、先は溶けるように消える。つなぎの線はうっすら残る。")
+    )
+    val FILTER = Knob(
+        "filter", "フィルター（線だけにかかる）", 0, listOf("なし", "ぼかす", "遠くに", "すりガラス", "リブガラス"),
+        listOf(
+            "そのまま。", "全体をやわらかくぼかす。", "外側の輪ほど、ぼやけて薄くなる。奥へ離れていくように見える。",
+            "ざらざらしたガラスの向こうにあるように見える。", "縦にすじの入ったガラスの向こうで、線が細かく分かれて見える。"
+        )
+    )
+    val POWER = Knob("power", "フィルターの強さ", 40, min = 0, max = 100, step = 10, unit = "%")
     val LINK = Knob(
         "link", "つなぎ方", 0,
         listOf("曲にまかせる", "となりへ", "となりへ波で", "つながない", "面で囲む", "星形に", "鳴った線どうし", "グループをまたぐ"),
@@ -73,7 +92,7 @@ object ScoreOpts {
     val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
 
     val PARTS = listOf(
-        "形" to listOf(GROUPS, LINES, SHAPE, LINK),
+        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, FILTER, POWER, LINK),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
@@ -84,6 +103,7 @@ object ScoreOpts {
     /** いまの組み合わせでは効かないつまみは出さない */
     fun shown(c: Context, k: Knob) = when (k) {
         LAP -> TURN.get(c) != 0
+        POWER -> FILTER.get(c) != 0
         COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
         else -> true
     }
@@ -92,6 +112,10 @@ object ScoreOpts {
     val PRESETS: List<Pair<String, Map<Knob, Int>>> = listOf(
         "標準" to emptyMap(),
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
+        "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
+        "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
+        "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
+        "ガラス越し" to mapOf(FILTER to 4, LINK to 3, LINES to 32),
         "和音が図形に" to mapOf(LINK to 6, LINES to 16),
         "水面" to mapOf(LINK to 4, SPREAD to 2, ROLE to 1, LINES to 24),
         "熱" to mapOf(LINK to 4, SPREAD to 1, ROLE to 2, LINES to 22, REACH to 130),
