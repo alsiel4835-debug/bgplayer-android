@@ -126,6 +126,10 @@ object ScoreOpts {
             "時計の12時から右回りに、曲が進んだ所まで色が変わる。"
         )
     )
+    val HUE = Knob(
+        "hue", "円の色", 0, listOf("線と同じ決まり", "円ごとに固定"),
+        listOf("「色で何を伝えるか」に合わせて変わる。", "内側の円から順に「色の数」の色を1つずつ使い、その曲の間は変わらない。円（グループの数）のほうが多いときは、はじめの色に戻る。")
+    )
     val PICK = Knob(
         "pick", "ジャケットからの選び方", 0, listOf("占める割合が大きい順", "目立つ色"),
         listOf("面積の大きい色から使う。暗い色は、黒い紙で見えるように明るくする。", "面積は小さくても、鮮やかで目立つ色を使う。")
@@ -135,7 +139,7 @@ object ScoreOpts {
     val PARTS = listOf(
         "形" to listOf(GROUPS, BAR, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, PLATE, LINK, TIE),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, SWAY, SWAY_SIZE, TURN, LAP),
-        "色" to listOf(ROLE, PICK, COLORS)
+        "色" to listOf(ROLE, HUE, PICK, COLORS)
     )
     val ALL = PARTS.flatMap { it.second }
     /** 組み合わせを選んでも変えない、独立したつまみ */
@@ -148,7 +152,7 @@ object ScoreOpts {
         TIE -> LINK.get(c) == 6
         PLATE -> FILTER.get(c) in 3..4
         POWER -> FILTER.get(c) != 0
-        COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
+        COLORS -> HUE.get(c) == 1 || ROLE.get(c) !in listOf(3, 5, 6)
         else -> true
     }
 
@@ -162,7 +166,7 @@ object ScoreOpts {
         "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
-        "広がる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
+        "広がる円" to mapOf(GROUPS to 4, HUE to 1, LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),

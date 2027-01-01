@@ -93,6 +93,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
     private val filter = ScoreFilter()
     private var plate = false
+    private var fixed = false // 円の色を、円ごとに固定するか
     private var bars = true // 縦棒を見せるか。見せなくても場所は動いていて、つなぎはその先どうしを結ぶ
     private var glass = 0; private var power = 0f // フィルターの種類と強さ
     private var shotAt = 0L
@@ -148,6 +149,7 @@ class ScoreView(context: Context) : FuseView(context) {
         shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c); tieVolume = ScoreOpts.TIE.get(c) == 1
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
         look = ScoreOpts.INK.get(c); fade = ScoreOpts.FADE.get(c)
+        fixed = ScoreOpts.HUE.get(c) == 1
         bars = ScoreOpts.BAR.get(c) == 0
         plate = ScoreOpts.PLATE.get(c) == 1
         glass = ScoreOpts.FILTER.get(c); power = ScoreOpts.POWER.get(c) / 100f; shotAt = 0L
@@ -504,13 +506,13 @@ class ScoreView(context: Context) : FuseView(context) {
         if (sway != 0) {
             // 大きくなった円は、色をつけて目立たせる
             val v = r.grow
-            ink(stroke, ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, v), .3f + .7f * v), .5f + .4f * v)
+            ink(stroke, if (fixed) part(j) else ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, v), .3f + .7f * v), if (fixed) .7f + .3f * v else .5f + .4f * v)
             stroke.strokeWidth = w1 * (1f + .5f * v)
             hoop(c, r.rNow)
             hoop(c, r.rNow - .022f)
             return
         }
-        ink(stroke, when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
+        ink(stroke, if (fixed) part(j) else when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
         stroke.strokeWidth = w1
         hoop(c, r.rNow)
         hoop(c, r.rNow - .022f)
@@ -530,7 +532,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private val want = FloatArray(SPLIT)
 
     /** 円の色。v は強さ（0〜1）：色の役割が輪ごとに決まっていないときは、強いほど目立つ色にする */
-    private fun ringColor(s: Sheet, j: Int, v: Float): Int = when (role) {
+    private fun ringColor(s: Sheet, j: Int, v: Float): Int = if (fixed) part(j) else when (role) {
         0 -> part(j)
         4 -> part(3)
         1 -> step(pal, (j + .5f) / s.rings.size)
@@ -777,7 +779,7 @@ class ScoreView(context: Context) : FuseView(context) {
         val radius = r.rNow - if (bars) .011f else 0f
         val room = if (n < 2) .4f else if (bars) s.rings[1].r - s.rings[0].r else wideAt(1, n) - wideAt(0, n)
         val high = min(.24f, room * 1.15f) // いちばんふくらんだときの縦幅
-        if (look == 5) part(c, radius, 0f, 1f, 0xFFA8A298.toInt(), .5f, w1 * .7f, j * 53) else base(c, radius, .3f)
+        if (look == 5) part(c, radius, 0f, 1f, if (fixed) part(j) else 0xFFA8A298.toInt(), .5f, w1 * .7f, j * 53) else base(c, radius, .3f)
         val m = ScoreMap.BINS
         val each = m / 12
         for (k in 0 until 12) {
