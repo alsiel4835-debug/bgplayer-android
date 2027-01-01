@@ -38,6 +38,21 @@ class ScoreView(context: Context) : FuseView(context) {
     var ringTimer = false
         set(v) { if (field != v) { field = v; invalidate() } }
 
+    /** 白い紙の上に描くとき。線を暗い色にする */
+    var light = false
+        set(v) {
+            if (field == v) return
+            field = v
+            pale = if (v) 0xFF8D8378.toInt() else 0xFFA8A298.toInt()
+            bright = if (v) 0xFF2B2724.toInt() else 0xFFF3F0E8.toInt()
+            palFor = null
+            invalidate()
+        }
+    private var pale = 0xFFA8A298.toInt() // 色をつけない線
+    private var bright = 0xFFF3F0E8.toInt() // いちばん目立つ線
+    /** 描くたびに呼ぶ（後ろの絵をぼかして敷く操作盤が、追いかけて描き直すため） */
+    var watcher: (() -> Unit)? = null
+
     override val spins = false
     private val motion = ValueAnimator.areAnimatorsEnabled()
     private val levels = SoundLevels()
@@ -170,8 +185,8 @@ class ScoreView(context: Context) : FuseView(context) {
         if (palFor === b && pal.isNotEmpty()) return
         palFor = b
         val src = b ?: Art.scene(sceneIndex(title), 128)
-        pal = ScoreColors.palette(src, colorN, byArea)
-        trio = ScoreColors.trio(src, byArea)
+        pal = ScoreColors.palette(src, colorN, byArea, light)
+        trio = ScoreColors.trio(src, byArea, light)
     }
 
     /** 曲名から決まる線の並び */
@@ -484,6 +499,24 @@ class ScoreView(context: Context) : FuseView(context) {
             filter.show(c, glass, power, cx, cy, side, s2, plate)
         }
         jacket(c)
+        watcher?.invoke()
+    }
+
+    /** ぼかして敷くための、ざっくりした絵（動きは進めない）。細かい粒は描かないので軽い */
+    fun smear(c: Canvas) {
+        if (s2 <= 0f || pal.isEmpty()) return
+        val s = sheet()
+        s.rings.forEachIndexed { j, r ->
+            ink(stroke, if (fixed) part(j) else ScoreColors.mix(pale, ringColor(s, j, r.grow), .3f + .7f * r.grow), .55f)
+            stroke.strokeWidth = s2 * .05f
+            c.drawCircle(cx, cy, r.rNow * s2, stroke)
+            stroke.strokeWidth = s2 * .03f
+            for (q in r.lines) {
+                ink(stroke, q.color, .3f + .5f * q.now)
+                if (bars) c.drawLine(cx + cos(q.a) * q.inner * s2, cy + sin(q.a) * q.inner * s2, q.px, q.py, stroke)
+            }
+        }
+        if (bmpPaint.shader != null) c.drawCircle(cx, cy, s2 * .4f, bmpPaint)
     }
 
     private fun lines(c: Canvas, s: Sheet) {
@@ -589,13 +622,13 @@ class ScoreView(context: Context) : FuseView(context) {
         if (sway != 0) {
             // 大きくなった円は、色をつけて目立たせる
             val v = r.grow
-            ink(stroke, if (fixed) part(j) else ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, v), .3f + .7f * v), if (fixed) .7f + .3f * v else .5f + .4f * v)
+            ink(stroke, if (fixed) part(j) else ScoreColors.mix(pale, ringColor(s, j, v), .3f + .7f * v), if (fixed) .7f + .3f * v else .5f + .4f * v)
             stroke.strokeWidth = w1 * (1f + .5f * v)
             hoop(c, r.rNow)
             hoop(c, r.rNow - .022f)
             return
         }
-        ink(stroke, if (fixed) part(j) else when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
+        ink(stroke, if (fixed) part(j) else when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> pale }, a)
         stroke.strokeWidth = w1
         hoop(c, r.rNow)
         hoop(c, r.rNow - .022f)
@@ -664,7 +697,7 @@ class ScoreView(context: Context) : FuseView(context) {
     }
 
     private fun base(c: Canvas, radius: Float, alpha: Float) {
-        ink(stroke, 0xFFA8A298.toInt(), alpha)
+        ink(stroke, pale, alpha)
         stroke.strokeWidth = max(1f, w1 * .6f)
         hoop(c, radius)
     }
@@ -690,7 +723,7 @@ class ScoreView(context: Context) : FuseView(context) {
                     flush(c, k, col, .85f)
                 }
                 val a = songFrac * TAU - TAU / 4
-                ink(fillP, 0xFFF3F0E8.toInt(), .9f)
+                ink(fillP, bright, .9f)
                 val p = (radius) * s2
                 c.drawCircle(cx + cos(a) * p, cy + sin(a) * p, w1 * 1.3f, fillP)
             }
@@ -793,7 +826,7 @@ class ScoreView(context: Context) : FuseView(context) {
                 for (k in 0 until 12) {
                     val v = r.chroma[k]
                     val on = ((v - .2f) / .25f).coerceIn(0f, 1f)
-                    part(c, radius, (k + .12f) / 12, (k + .88f) / 12, ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, .35f + .65f * v), on), .22f + .73f * on, w1 * (.8f + 4.2f * on * if (n > 3) .7f else 1f), j * 12 + k)
+                    part(c, radius, (k + .12f) / 12, (k + .88f) / 12, ScoreColors.mix(pale, ringColor(s, j, .35f + .65f * v), on), .22f + .73f * on, w1 * (.8f + 4.2f * on * if (n > 3) .7f else 1f), j * 12 + k)
                 }
             }
             6 -> if (j == 0) staff(c, r)
@@ -863,7 +896,7 @@ class ScoreView(context: Context) : FuseView(context) {
         val radius = r.rNow - if (bars) .011f else 0f
         val room = if (n < 2) .4f else if (bars) s.rings[1].r - s.rings[0].r else wideAt(1, n) - wideAt(0, n)
         val high = min(.24f, room * 1.15f) // いちばんふくらんだときの縦幅
-        if (look == 5) part(c, radius, 0f, 1f, if (fixed) part(j) else 0xFFA8A298.toInt(), .5f, w1 * .7f, j * 53) else base(c, radius, .3f)
+        if (look == 5) part(c, radius, 0f, 1f, if (fixed) part(j) else pale, .5f, w1 * .7f, j * 53) else base(c, radius, .3f)
         val m = ScoreMap.BINS
         val each = m / 12
         for (k in 0 until 12) {
@@ -935,7 +968,7 @@ class ScoreView(context: Context) : FuseView(context) {
             ink(fillP, col, fade)
             c.drawCircle(cx + cos(a) * d, cy + sin(a) * d, s2 * .019f, fillP)
         }
-        ink(stroke, 0xFFF3F0E8.toInt(), .7f)
+        ink(stroke, bright, .7f)
         stroke.strokeWidth = w1
         c.drawLine(cx, cy - s2 * (low - .025f), cx, cy - s2 * (low + gap * 4 + .03f), stroke)
     }
@@ -958,7 +991,7 @@ class ScoreView(context: Context) : FuseView(context) {
             }
             // 5回ごとに濃い輪にして、数えやすくする
             val mark = no % 5 == 0
-            val col = if (last) trio[0] else if (mark) trio[1] else ScoreColors.mix(trio[2], 0xFFA8A298.toInt(), .4f)
+            val col = if (last) trio[0] else if (mark) trio[1] else ScoreColors.mix(trio[2], pale, .4f)
             curve(c, m, !last, col, if (last) .95f else if (mark) .85f else .5f, w1 * if (last) 1.5f + r.mean * 3f else if (mark) 1.5f else .8f, k)
             radius += gap * (1f + .35f * sin(k * 2.3f + odd))
         }
@@ -975,7 +1008,7 @@ class ScoreView(context: Context) : FuseView(context) {
         val own = max(queue[queueAt] / total, least)
         val rest = (1f - own) / max(1f, total - queue[queueAt])
         val gap = if (n <= 60) min(.006f, .25f / n) else 0f
-        val grey = 0xFFA8A298.toInt()
+        val grey = pale
         var at = 0f
         var mine = 0f
         if (n <= 60) for (k in 0 until n) {
@@ -992,7 +1025,7 @@ class ScoreView(context: Context) : FuseView(context) {
         val b = mine + own - gap / 2 - .004f
         val wide = w1 * (4f + 4f * r.mean)
         part(c, radius, a, b, trio[0], .45f, wide, 3)
-        if (songFrac > .01f) part(c, radius, a, a + (b - a) * songFrac, 0xFFF3F0E8.toInt(), .95f, wide, 4)
+        if (songFrac > .01f) part(c, radius, a, a + (b - a) * songFrac, bright, .95f, wide, 4)
     }
 
     /** 線の長さ・向き・色を決める */
@@ -1312,13 +1345,13 @@ class ScoreView(context: Context) : FuseView(context) {
         // ふちの細い輪
         stroke.strokeWidth = r * .035f
         rect.inset(-r * .075f, -r * .075f)
-        ink(stroke, 0xFFF3F0E8.toInt(), .25f)
+        ink(stroke, bright, .25f)
         c.drawCircle(cx, cy, r * 1.075f, stroke)
         if (ringTimer) {
             ink(stroke, accent, 1f)
             if (timerFrac < .998f) c.drawArc(rect, -90f + 360f * timerFrac, 360f * (1 - timerFrac), false, stroke)
         } else {
-            ink(stroke, 0xFFF3F0E8.toInt(), 1f)
+            ink(stroke, bright, 1f)
             if (songFrac > .002f) c.drawArc(rect, -90f, 360f * songFrac, false, stroke)
         }
     }

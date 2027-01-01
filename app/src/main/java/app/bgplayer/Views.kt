@@ -31,10 +31,10 @@ import kotlin.math.sqrt
 enum class Icon { PLAY, PAUSE, PREV, NEXT, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, CLOSE, UP, BACK, NOTE, LIST, PLAYLIST, GEAR, SEARCH, CHECK, TIMER, DOWN }
 
 /** 線で描くアイコン（24×24 の座標で描いて、表示する大きさに合わせて拡大する） */
-class IconDrawable(private val icon: Icon, color: Int) : Drawable() {
+class IconDrawable(private val icon: Icon, color: Int, thin: Boolean = false) : Drawable() {
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 2f
+        strokeWidth = if (thin) 1.5f else 2f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
         this.color = color
@@ -47,11 +47,15 @@ class IconDrawable(private val icon: Icon, color: Int) : Drawable() {
         textSize = 8f
     }
     private val path = Path()
-    private val filled = icon == Icon.PLAY || icon == Icon.PAUSE || icon == Icon.PREV || icon == Icon.NEXT
+    /** thin：線だけの細い絵（楽譜の背景の案で使う）。再生の三角だけは塗る */
+    private val filled = icon == Icon.PLAY || (!thin && (icon == Icon.PAUSE || icon == Icon.PREV || icon == Icon.NEXT))
 
     init {
         val p = path
-        when (icon) {
+        if (thin && icon == Icon.PAUSE) { p.moveTo(9f, 6f); p.lineTo(9f, 18f); p.moveTo(15f, 6f); p.lineTo(15f, 18f) }
+        else if (thin && icon == Icon.PREV) { p.moveTo(18f, 6.5f); p.lineTo(9.5f, 12f); p.lineTo(18f, 17.5f); p.close(); p.moveTo(6f, 6.5f); p.lineTo(6f, 17.5f) }
+        else if (thin && icon == Icon.NEXT) { p.moveTo(6f, 6.5f); p.lineTo(14.5f, 12f); p.lineTo(6f, 17.5f); p.close(); p.moveTo(18f, 6.5f); p.lineTo(18f, 17.5f) }
+        else when (icon) {
             Icon.PLAY -> { p.moveTo(8f, 5f); p.lineTo(19f, 12f); p.lineTo(8f, 19f); p.close() }
             Icon.PAUSE -> {
                 p.addRoundRect(RectF(6f, 5f, 10f, 19f), 1f, 1f, Path.Direction.CW)

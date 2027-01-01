@@ -40,7 +40,22 @@ object Lab {
             Option("separate", "別々に動く", "再生ボタンと絵は曲だけ。残り時間のタップでタイマーだけが動く（長押しでタイマー画面）。タイマーは曲に触らない")
         )
     )
+    /** 楽譜の画面の背景と操作（ScoreSkin.kt）。選択肢が多いので、開発用の一覧には出さず、再生中の画面を見ながら送って選ぶ */
+    val SKIN = Choice(
+        "labSkin", "楽譜の背景と操作", "楽譜のまわりを、どう見せる？", listOf(
+            Option(Skins.NONE, "今のまま", ""),
+            Option(Skins.GRAIN, "粒の紙", ""),
+            Option(Skins.GLOW, "ジャケットの余光", ""),
+            Option(Skins.DUNES, "砂の地平", ""),
+            Option(Skins.ARC, "円に集まる操作", ""),
+            Option(Skins.PAPER, "白い紙に墨", ""),
+            Option(Skins.GLASS, "すりガラスの操作盤", ""),
+            Option(Skins.HUSH, "消える操作盤", ""),
+            Option(Skins.BIG, "はみ出す大きな円", "")
+        )
+    )
     val ALL = listOf(PIC, COLOR, LINK)
+    private val EVERY = ALL + SKIN
 
     private const val PIC_ALL = "labPicAll"
     private const val PIC_WORK = "labPicWork"
@@ -68,7 +83,7 @@ object Lab {
 
     fun separate(c: Context) = LINK.get(c) == "separate"
 
-    fun changedCount(c: Context) = ALL.count { it.changed(c) }
+    fun changedCount(c: Context) = EVERY.count { it.changed(c) }
 
     /** いまの組み合わせでの、上流から下流への流れ */
     fun flow(c: Context): String {
@@ -82,7 +97,7 @@ object Lab {
 
     fun reset(c: Context) {
         val e = Prefs.sp(c).edit()
-        for (x in ALL) e.remove(x.key)
+        for (x in EVERY) e.remove(x.key)
         for (k in listOf(PIC_ALL, PIC_WORK, PIC_BREAK)) e.remove(k)
         e.apply()
     }

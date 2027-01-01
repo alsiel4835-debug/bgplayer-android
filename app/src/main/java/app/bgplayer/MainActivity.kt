@@ -65,7 +65,19 @@ open class MainActivity : ControllerActivity() {
 
     private enum class LS { HOME, DETAIL, PICK }
 
-    private lateinit var ui: Colors
+    private lateinit var ui: Colors // いまの画面の色。楽譜の背景の案を出している間だけ、その案の色になる
+    private lateinit var baseUi: Colors // デザインで決まる、もとの色
+    private lateinit var skinBack: SkinBack
+    private lateinit var skinStrip: LinearLayout
+    private var skin = Skins.NONE
+    private var skinSrc: Bitmap? = null // 色をとったジャケット
+    private var skinRings: List<View> = emptyList()
+    private var skinArc: ArcStage? = null
+    private var trying = false // 楽譜の背景の案を見比べている最中（上に帯を出す）
+    private var labFold = "" // 開発用で、開いている項目
+    private var hushParts: List<View> = emptyList()
+    private var hushed = false
+    private var hushWoke = false
     private lateinit var body: FrameLayout
     private lateinit var miniBox: LinearLayout
     private lateinit var miniArt: ImageView
@@ -217,12 +229,14 @@ open class MainActivity : ControllerActivity() {
         mix = look == Looks.MIX
         over = look == Looks.OVER
         ui = if (look == Looks.JACKET || mix || over) Looks.jacket else if (look == Looks.SCORE) Looks.score else Looks.record
+        baseUi = ui
         timerOn = Prefs.timerOn(this) || lockMode
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             songsMode = s.getInt("songsMode", 0)
             labOpen = s.getBoolean("lab", false)
             scoreOpen = s.getBoolean("score", false)
+            trying = s.getBoolean("trying", false)
             ls = LS.values().firstOrNull { it.name == s.getString("ls") } ?: LS.HOME
             curListId = s.getLong("list", -1L)
             query = s.getString("q", "") ?: ""
@@ -267,6 +281,7 @@ open class MainActivity : ControllerActivity() {
         outState.putInt("songsMode", songsMode)
         outState.putBoolean("lab", labOpen)
         outState.putBoolean("score", scoreOpen)
+        outState.putBoolean("trying", trying)
     }
 
     override fun onStart() {
@@ -292,7 +307,11 @@ open class MainActivity : ControllerActivity() {
             root.setBackgroundColor(ui.bg)
             setBars(ui.bg)
         }
+        skinBack = SkinBack(this).apply { visibility = View.GONE }
+        root.addView(skinBack, FrameLayout.LayoutParams(MATCH, MATCH))
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        skinStrip = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; visibility = View.GONE }
+        col.addView(skinStrip, lin(MATCH, px(50f)))
         body = FrameLayout(this)
         col.addView(body, lin(MATCH, 0, 1f))
         miniBox = buildMini()
@@ -371,7 +390,7 @@ open class MainActivity : ControllerActivity() {
         val h = handle ?: return
         val glass = tab == Tab.NOW && timerOn && land && nowStyle() == "split"
         h.background = if (glass) pressable(roundRect(0x38FFFFFF, pxf(14f), px(1f), 0x66FFFFFF), pxf(14f))
-        else pressable(roundRect(if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
+        else pressable(roundRect(if (skin != Skins.NONE) ui.surface else if (ui.jacket) 0x66000000 else 0xE624222A.toInt(), pxf(14f)), pxf(14f))
         h.elevation = if (glass) pxf(16f) else pxf(6f)
         h.setImageDrawable(IconDrawable(if (tabBar.visibility == View.VISIBLE) Icon.DOWN else Icon.UP, if (glass) Color.WHITE else ui.ink))
     }
@@ -416,7 +435,7 @@ open class MainActivity : ControllerActivity() {
         for ((t, icon, label) in tabItems) {
             val on = t == tab
             val color = if (on) ui.accent else ui.tabOff
-            icon.setImageDrawable(IconDrawable(t.icon, color))
+            icon.setImageDrawable(IconDrawable(t.icon, color, skin != Skins.NONE))
             label.setTextColor(color)
             label.typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         }
@@ -426,6 +445,7 @@ open class MainActivity : ControllerActivity() {
         tab = t
         clearRefs()
         body.removeAllViews()
+        enterSkin(t)
         val v = when (t) {
             Tab.NOW -> if (timerOn) buildCombo() else buildNow()
             Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
@@ -481,6 +501,11 @@ open class MainActivity : ControllerActivity() {
             return
         }
         if (tab != Tab.NOW) {
+            showTab(Tab.NOW)
+            return
+        }
+        if (trying) {
+            trying = false
             showTab(Tab.NOW)
             return
         }
@@ -712,6 +737,7 @@ open class MainActivity : ControllerActivity() {
     }
 
     private fun buildNow(): View {
+        if (skin != Skins.NONE) return buildSkin()
         if (over) return buildOverNow()
         if (Prefs.look(this) == Looks.SCORE) return buildScoreNow()
         if (land && !ui.jacket) {
@@ -774,6 +800,489 @@ open class MainActivity : ControllerActivity() {
         }
     }
 
+    // ───────────────────────── 楽譜の背景と操作（開発用で見比べている案。ScoreSkin.kt）
+
+    /** t の画面に出す案。楽譜を出していないとき・ロック画面版・「今のまま」なら空 */
+    private fun skinFor(t: Tab): String {
+        if (t != Tab.NOW || lockMode || !scoreShown()) return Skins.NONE
+        return Lab.SKIN.get(this)
+    }
+
+    /** 再生中の画面に楽譜を出す設定か */
+    private fun scoreShown() = if (timerOn) nowStyle() == "score" else Prefs.look(this) == Looks.SCORE
+
+    private fun skinArt(): Bitmap = art ?: Art.scene(sceneIndex(artSeed), 600)
+
+    /** 画面を組み立てる前に、色と背景とタブを、いまの案に合わせる */
+    private fun enterSkin(t: Tab) {
+        main.removeCallbacks(hushHide)
+        hushParts = emptyList()
+        hushed = false
+        skinRings = emptyList()
+        skinArc = null
+        skin = skinFor(t)
+        skinSrc = null
+        val on = skin != Skins.NONE
+        skinBack.visibility = if (on) View.VISIBLE else View.GONE
+        ui = baseUi
+        if (on) {
+            skinSrc = skinArt()
+            ui = Skins.colors(skin, skinArt())
+            skinBack.show(skin, ui)
+        }
+        tabBar.animate().cancel()
+        tabBar.alpha = 1f
+        handle?.alpha = 1f
+        handle?.visibility = View.VISIBLE
+        if (!land && !lockMode) tabBar.visibility = if (skin == Skins.BIG) View.GONE else View.VISIBLE
+        tabBar.background = when {
+            on -> if (land) roundRect(ui.bg, 0f, px(1f), ui.line) else null
+            land -> roundRect(if (ui.jacket) 0xF2121418.toInt() else ui.bg, 0f, px(1f), ui.line)
+            ui.jacket -> null
+            else -> roundRect(ui.bg, 0f, px(1f), ui.line)
+        }
+        paintBars()
+        buildSkinStrip(t)
+    }
+
+    private fun paintBars() {
+        setBars(if (skin == Skins.NONE && ui.jacket) glow?.bgNow() ?: ui.bg else ui.bg)
+        val light = skin == Skins.PAPER
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    /** ジャケットが変わったら、色をとり直す */
+    private fun retintSkin() {
+        if (skin == Skins.NONE) return
+        val a = skinArt()
+        if (a === skinSrc) return
+        skinSrc = a
+        ui = Skins.colors(skin, a)
+        skinBack.show(skin, ui)
+        paintBars()
+        (seek as? SkinSeek)?.let { it.played = ui.accent; it.rest = ui.track }
+        for (v in skinRings) v.background = skinRing()
+        skinArc?.line = ScoreColors.mix(ui.bg, ui.accent, .4f)
+        (fuseView?.parent as? OffStage)?.let { st -> st.findViewWithTag<View>("fade")?.background = skinFade() }
+        updateTabBar()
+        shownPlaying = null
+        linkShown = null
+        refreshNow(controller)
+        refreshLink()
+    }
+
+    private fun skinRing() = pressableOval(android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setStroke(px(1.5f), ui.accent)
+    })
+
+    /** 絵の上に文字を重ねる所の、下へ向かって濃くなる影 */
+    private fun skinFade() = android.graphics.drawable.GradientDrawable(
+        if (land) android.graphics.drawable.GradientDrawable.Orientation.RIGHT_LEFT else android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+        intArrayOf(ColorUtils.setAlphaComponent(ui.bg, 0), ColorUtils.setAlphaComponent(ui.bg, 0xD0), ui.bg)
+    )
+
+    /** 見比べているときだけ出す帯：左右で案を送り、「決定」で閉じる */
+    private fun buildSkinStrip(t: Tab) {
+        skinStrip.removeAllViews()
+        val show = trying && t == Tab.NOW && !lockMode && scoreShown()
+        skinStrip.visibility = if (show) View.VISIBLE else View.GONE
+        if (!show) return
+        val all = Lab.SKIN.options
+        val i = all.indexOfFirst { it.value == Lab.SKIN.get(this) }.coerceAtLeast(0)
+        fun go(d: Int) {
+            Lab.SKIN.set(this, all[(i + d + all.size) % all.size].value)
+            showTab(Tab.NOW)
+        }
+        skinStrip.addView(iconBtn(Icon.BACK, ui.ink, 48f, 14f, "前の案") { go(-1) })
+        skinStrip.addView(tv(14f, ui.ink, bold = true).apply {
+            text = if (i == 0) all[0].label else "$i/${all.size - 1}　${all[i].label}"
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }, lin(0, WRAP, 1f))
+        skinStrip.addView(iconBtn(Icon.BACK, ui.ink, 48f, 14f, "次の案") { go(1) }.apply { rotation = 180f })
+        skinStrip.addView(tv(14f, ui.ink, bold = true).apply {
+            text = "決定"
+            gravity = Gravity.CENTER
+            setPadding(px(16f), 0, px(16f), 0)
+            background = pressable(roundRect(0, pxf(18f), px(1f), ui.mute), pxf(18f))
+            contentDescription = "この案に決めて、見比べるのを終わる"
+            setOnClickListener { trying = false; showTab(Tab.NOW) }
+        }, lin(WRAP, px(36f)).apply { marginStart = px(4f); marginEnd = px(12f) })
+    }
+
+    /** 開発用の「楽譜の背景」から：楽譜の画面を出して、見比べを始める */
+    private fun trySkins() {
+        if (scoreShown()) {
+            trying = true
+            labOpen = false
+            showTab(Tab.NOW)
+            return
+        }
+        dialog().setTitle("楽譜の画面に切り替えますか？")
+            .setMessage("背景の案は「楽譜」の画面で使います。いまの再生中の画面を、楽譜に切り替えて見比べます。元の画面には、設定からいつでも戻せます。")
+            .setPositiveButton("切り替える") { _, _ ->
+                trying = true
+                labOpen = false
+                if (timerOn) { Prefs.setComboStyle(this, "score"); showTab(Tab.NOW) }
+                else { Prefs.setLook(this, Looks.SCORE); tab = Tab.NOW; recreate() }
+            }
+            .setNegativeButton("やめる", null).show()
+    }
+
+    // ── 7 消える操作盤
+
+    private val hushHide = Runnable { showHush(false) }
+
+    private fun showHush(on: Boolean) {
+        if (skin != Skins.HUSH) return
+        if (!on && getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true) return
+        if (!on && dragging) { main.postDelayed(hushHide, 2000); return }
+        hushed = !on
+        for (v in hushParts + listOfNotNull(if (land) handle else tabBar)) {
+            v.animate().cancel()
+            if (on) v.visibility = View.VISIBLE
+            v.animate().alpha(if (on) 1f else 0f).setDuration(if (on) 180 else 500)
+                .withEndAction { if (!on) v.visibility = View.INVISIBLE }.start()
+        }
+        main.removeCallbacks(hushHide)
+        if (on) main.postDelayed(hushHide, 5000)
+    }
+
+    /** 画面のどこに触っても、消えていた操作を出す。消えている間の最初のタップは、出すだけにする */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (skin == Skins.HUSH && ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+            hushWoke = hushed
+            // 触った所にあるボタンを押したことにならないよう、少しあとで出す
+            if (hushed) main.post { showHush(true) } else showHush(true)
+        }
+        return super.dispatchTouchEvent(ev)
+    }
+
+    // ── 部品
+
+    private fun skinText(size: Float, light: Boolean, center: Boolean, color: Int) = tv(size, color).apply {
+        if (light) typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+        gravity = if (center) Gravity.CENTER else Gravity.START
+    }
+
+    private fun skinNames(size: Float, center: Boolean, light: Boolean = true, plus: Boolean = false): View {
+        val t = skinText(size, light, center, ui.ink).also { nowTitle = it }
+        val a = skinText(13.5f, false, center, ui.mute).also { nowArtist = it }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(t, lin(MATCH, WRAP))
+            addView(a, lin(MATCH, WRAP).apply { topMargin = px(2f) })
+        }
+        if (!plus) return col
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(col, lin(0, WRAP, 1f))
+            addView(skinPlus())
+        }
+    }
+
+    private fun skinPlus() = iconBtn(Icon.PLUS, ui.ink, 48f, 13f, "いまの曲をプレイリストに追加") { addCurrentToList() }.apply {
+        setImageDrawable(IconDrawable(Icon.PLUS, ui.ink, true))
+    }
+
+    private fun skinSeek(style: Int, heightDp: Float): SkinSeek = SkinSeek(this, style).apply {
+        max = 1000
+        played = ui.accent
+        rest = ui.track
+        background = null
+        setPadding(if (style == SkinSeek.DUNE) 0 else px(6f), 0, if (style == SkinSeek.DUNE) 0 else px(6f), 0)
+        contentDescription = "再生位置"
+        setOnSeekBarChangeListener(seekMoves)
+        layoutParams = lin(MATCH, px(heightDp))
+        seek = this
+    }
+
+    private val seekMoves = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(s: SeekBar, p: Int, fromUser: Boolean) {
+            val c = controller ?: return
+            if (fromUser && c.duration > 0) tCur?.text = fmtMs(c.duration * p / 1000)
+        }
+
+        override fun onStartTrackingTouch(s: SeekBar) { dragging = true }
+
+        override fun onStopTrackingTouch(s: SeekBar) {
+            dragging = false
+            val c = controller ?: return
+            if (c.duration > 0) c.seekTo(c.duration * s.progress / 1000)
+        }
+    }
+
+    /** 今の位置と曲の長さ。設定で秒数を消しているときは出さない */
+    private fun skinTimes(to: LinearLayout) {
+        if (!Prefs.seekTimes(this)) return
+        to.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(px(6f), 0, px(6f), 0)
+            tCur = tv(12f, ui.mute).also { addView(it, lin(0, WRAP, 1f)) }
+            tDur = tv(12f, ui.mute).also { addView(it) }
+        }, lin(MATCH, WRAP))
+    }
+
+    /** シャッフル・前・再生・次・リピート。タイマー表示がオンなら、再生はタイマーと曲をいっしょに動かす */
+    private fun skinKeys(ring: Boolean, big: Float = if (land) 58f else 64f): List<View> {
+        shufBtn = iconBtn(Icon.SHUFFLE, ui.mute, 48f, 13f, "シャッフル") { toggleShuffle() }
+        repBtn = iconBtn(Icon.REPEAT, ui.mute, 48f, 13f, "リピート") { nextRepeat() }
+        val play = iconBtn(Icon.PLAY, ui.onAccent, big, big * .28f, "再生") { if (timerOn) linkToggle() else togglePlay() }
+        play.setImageDrawable(IconDrawable(Icon.PLAY, ui.onAccent, true))
+        if (ring) { play.background = skinRing(); skinRings = listOf(play) }
+        if (timerOn) { linkBtn = play; linkIcon = ui.onAccent } else playBtn = play
+        fun thin(i: Icon, d: String, f: () -> Unit) = iconBtn(i, ui.ink, 48f, 12f, d, f).apply { setImageDrawable(IconDrawable(i, ui.ink, true)) }
+        return listOf(shufBtn!!, thin(Icon.PREV, "前の曲") { skipPrev() }, play, thin(Icon.NEXT, "次の曲") { skipNext() }, repBtn!!)
+    }
+
+    private fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+
+    private fun nextRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    /** ボタンを横一列に、同じ間かくで並べる */
+    private fun skinRow(keys: List<View>) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        for (k in keys) addView(FrameLayout(this@MainActivity).apply {
+            addView(k, FrameLayout.LayoutParams(k.layoutParams.width, k.layoutParams.height, Gravity.CENTER))
+        }, lin(0, WRAP, if (k === playBtn || k === linkBtn) 1.5f else 1f))
+    }
+
+    /** 上の段：タイマーの残りと、リセット・次へ（タイマー表示がオンのときだけ） */
+    private fun skinTimer(): LinearLayout? {
+        if (!timerOn) return null
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            fuseInfo = tv(13.5f, ui.mute, bold = true).apply {
+                minHeight = px(44f)
+                gravity = Gravity.CENTER_VERTICAL
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                background = pressable(null, pxf(12f))
+                timeTap(this)
+            }
+            addView(fuseInfo, lin(0, WRAP, 1f))
+            addView(iconBtn(Icon.REPEAT, ui.mute, 44f, 12f, "タイマーをリセット") { timerReset() })
+            addView(iconBtn(Icon.NEXT, ui.mute, 44f, 13f, "次の時間へ進む") { timerSkip() }.apply { setImageDrawable(IconDrawable(Icon.NEXT, ui.mute, true)) })
+        }
+    }
+
+    // ── 組み立て
+
+    /** 楽譜の画面を、選んだ案の形に並べる */
+    private fun buildSkin(): View {
+        val pic = ScoreView(this).apply {
+            ringTimer = timerOn
+            light = skin == Skins.PAPER
+            contentDescription = if (timerOn) "タイマーの残り時間と今の曲。タップでタイマーと曲を開始・一時停止" else "楽譜の絵。タップで再生・一時停止"
+            setOnClickListener { if (!(skin == Skins.HUSH && hushWoke)) { if (timerOn) linkToggle() else togglePlay() } }
+            addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                // 余光の中心を、ジャケットの真ん中に合わせる
+                v.post {
+                    val a = IntArray(2); val b = IntArray(2)
+                    v.getLocationInWindow(a); skinBack.getLocationInWindow(b)
+                    skinBack.center(a[0] - b[0] - v.translationX + v.width / 2f, a[1] - b[1] + v.height / 2f)
+                }
+            }
+        }
+        swipeTracks(pic)
+        fuseView = pic
+        val v = when (skin) {
+            Skins.ARC -> skinArcView(pic)
+            Skins.GLASS -> skinGlassView(pic)
+            Skins.BIG -> skinBigView(pic)
+            Skins.DUNES -> skinDunesView(pic)
+            Skins.HUSH -> skinHushView(pic)
+            else -> skinPlainView(pic)
+        }
+        if (timerOn) refreshFuse()
+        return v
+    }
+
+    /** 絵と、右上のすみの「＋」 */
+    private fun skinStage(pic: View, plus: Boolean) = FrameLayout(this).apply {
+        addView(pic, FrameLayout.LayoutParams(MATCH, MATCH))
+        if (plus) addView(skinPlus(), FrameLayout.LayoutParams(px(48f), px(48f), Gravity.TOP or Gravity.END))
+    }
+
+    /** 縦は上に絵・下に info、横は左に絵・右に info。bar はタイマーの段 */
+    private fun skinSplit(bar: View?, stage: View, info: LinearLayout, side: Float = 24f): View = LinearLayout(this).apply {
+        info.orientation = LinearLayout.VERTICAL
+        if (land) {
+            orientation = LinearLayout.HORIZONTAL
+            addView(stage, lin(0, MATCH, 1.1f).apply { setMargins(px(10f), px(6f), 0, px(6f)) })
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(14f), px(8f), px(22f), px(10f))
+                if (bar != null) addView(bar, lin(MATCH, WRAP))
+                addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+                addView(info, lin(MATCH, WRAP))
+                addView(View(this@MainActivity), lin(MATCH, 0, 1f))
+            }, lin(0, MATCH, 1f))
+        } else {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, px(6f), 0, px(8f))
+            if (bar != null) addView(bar, lin(MATCH, WRAP).apply { setMargins(px(side), 0, px(12f), 0) })
+            addView(stage, lin(MATCH, 0, 1f).apply { setMargins(px(6f), 0, px(6f), 0) })
+            addView(info, lin(MATCH, WRAP).apply { setMargins(px(side), px(8f), px(side), 0) })
+        }
+    }
+
+    /** 1 粒の紙・2 ジャケットの余光・5 白い紙に墨 */
+    private fun skinPlainView(pic: View): View {
+        val center = skin != Skins.PAPER && !land
+        val info = LinearLayout(this).apply {
+            addView(skinNames(if (land) 22f else 24f, center, skin != Skins.PAPER, plus = !center), lin(MATCH, WRAP))
+            addView(skinSeek(if (skin == Skins.GRAIN) SkinSeek.SAND else SkinSeek.LINE, 44f), lin(MATCH, px(44f)).apply { topMargin = px(if (land) 4f else 12f) })
+            skinTimes(this)
+            addView(skinRow(skinKeys(true)), lin(MATCH, WRAP).apply { topMargin = px(if (land) 6f else 12f) })
+        }
+        return skinSplit(skinTimer(), skinStage(pic, center), info)
+    }
+
+    /** 3 砂の地平：砂の山をなぞると、曲の位置が動く。ボタンは山のすその上 */
+    private fun skinDunesView(pic: View): View {
+        val info = LinearLayout(this)
+        val pad = if (land) 0 else px(24f)
+        info.addView(skinNames(if (land) 22f else 24f, false, false, plus = true), lin(MATCH, WRAP).apply { setMargins(pad, 0, pad, 0) })
+        val grip = if (land) 84f else 104f
+        val keys = skinRow(skinKeys(false))
+        info.addView(FrameLayout(this).apply {
+            addView(skinSeek(SkinSeek.DUNE, 0f).apply { this.grip = px(grip) }, FrameLayout.LayoutParams(MATCH, px(grip + 84f)))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(12f), 0, px(12f), 0)
+                skinTimes(this)
+                // 砂の上でも読めるように、明るい字に影をつける
+                for (x in listOfNotNull(tCur, tDur)) { x.setTextColor(ui.ink); x.setShadowLayer(pxf(4f), 0f, 0f, Color.BLACK) }
+                addView(keys, lin(MATCH, WRAP))
+            }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+        }, lin(MATCH, px(grip + 84f)).apply { topMargin = px(6f) })
+        return skinSplit(skinTimer(), skinStage(pic, false), info, if (land) 24f else 0f).also {
+            if (!land) { it.setPadding(0, px(6f), 0, 0); fuseInfo?.setPadding(px(24f), 0, 0, 0) }
+        }
+    }
+
+    /** 4 円に集まる操作 */
+    private fun skinArcView(pic: View): View {
+        val arc = ArcStage(this, land).apply {
+            line = ScoreColors.mix(ui.bg, ui.accent, .4f)
+            addView(pic)
+            for (k in skinKeys(true)) addView(k)
+        }
+        skinArc = arc
+        val stage: View = if (land) arc else FrameLayout(this).apply {
+            addView(arc, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(skinPlus(), FrameLayout.LayoutParams(px(48f), px(48f), Gravity.TOP or Gravity.END))
+        }
+        val info = LinearLayout(this).apply {
+            addView(skinNames(if (land) 22f else 25f, !land, plus = land), lin(MATCH, WRAP))
+            addView(skinSeek(SkinSeek.LINE, 44f), lin(MATCH, px(44f)).apply { topMargin = px(6f) })
+            skinTimes(this)
+        }
+        return skinSplit(skinTimer(), stage, info, 32f)
+    }
+
+    /** 6 すりガラスの操作盤：絵を大きく敷いて、下（横向きは右）に透ける板を重ねる */
+    private fun skinGlassView(pic: ScoreView): View {
+        val panel = GlassPanel(this, pic, ui.bg).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(22f), px(14f), px(22f), px(12f))
+            isClickable = true // 板のすき間を触っても、後ろの絵のタップにしない
+            skinTimer()?.let { addView(it, lin(MATCH, WRAP)) }
+            addView(skinNames(if (land) 21f else 23f, false, plus = true), lin(MATCH, WRAP))
+            addView(skinSeek(SkinSeek.LINE, 44f), lin(MATCH, px(44f)))
+            skinTimes(this)
+            addView(skinRow(skinKeys(false)), lin(MATCH, WRAP))
+        }
+        return (if (land) OffStage(this, 1.3f, .27f, .5f, true) else OffStage(this, 1.67f, .5f, .41f, false)).apply {
+            addView(pic)
+            addView(panel, if (land) FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * .47f).toInt(), WRAP, Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = px(16f) }
+            else FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM).apply { setMargins(px(14f), 0, px(14f), px(8f)) })
+        }
+    }
+
+    /** 8 はみ出す大きな円：絵は右上へはみ出し、左下に大きな題名。縦では、タブの代わりに右上の小さな絵から移る */
+    private fun skinBigView(pic: View): View {
+        val keys = skinKeys(false)
+        val info = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "fade"
+            gravity = Gravity.BOTTOM
+            background = skinFade()
+            setPadding(px(24f), px(40f), px(20f), px(if (land) 10f else 16f))
+            if (land) skinTimer()?.let { addView(it, lin(MATCH, WRAP)) }
+            addView(skinNames(if (land) 28f else 34f, false, false), lin(MATCH, WRAP))
+            nowTitle?.apply { typeface = Typeface.DEFAULT_BOLD; maxLines = if (land) 1 else 2 }
+            addView(skinSeek(SkinSeek.LINE, 40f), lin(MATCH, px(40f)).apply { topMargin = px(6f) })
+            skinTimes(this)
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                // 横向きは左下に「^」があるので、そのぶん右へ寄せる
+                if (land) setPadding(px(52f), 0, 0, 0)
+                for (k in listOf(keys[1], keys[2], keys[3])) addView(k)
+                addView(View(this@MainActivity), lin(0, 1, 1f))
+                addView(keys[0]); addView(keys[4]); addView(skinPlus())
+            }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+        }
+        return (if (land) OffStage(this, 1.55f, .7f, .46f, true) else OffStage(this, 1.78f, .594f, .34f, false)).apply {
+            addView(pic)
+            addView(info, if (land) FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * .54f).toInt(), MATCH, Gravity.START)
+            else FrameLayout.LayoutParams(MATCH, WRAP, Gravity.BOTTOM))
+            if (!land) addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                setPadding(px(24f), px(4f), px(8f), 0)
+                skinTimer()?.let { addView(it, lin(0, WRAP, 1f)) }
+                for (t in listOf(Tab.SONGS, Tab.SETTINGS)) addView(iconBtn(t.icon, ui.ink, 48f, 13f, t.label) { showTab(t) }.apply {
+                    setImageDrawable(IconDrawable(t.icon, ui.ink, true))
+                })
+            }, FrameLayout.LayoutParams(MATCH, WRAP, Gravity.TOP))
+        }
+    }
+
+    /** 7 消える操作盤：ふだんは絵と曲名だけ。触ると5秒だけ操作が出る */
+    private fun skinHushView(pic: View): View {
+        val bar = skinTimer()
+        val keys = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(skinSeek(SkinSeek.LINE, 44f), lin(MATCH, px(44f)))
+            skinTimes(this)
+            addView(skinRow(skinKeys(true)), lin(MATCH, WRAP).apply { topMargin = px(4f) })
+        }
+        val plus = skinPlus()
+        val stage = FrameLayout(this).apply {
+            addView(pic, FrameLayout.LayoutParams(MATCH, MATCH))
+            addView(plus, FrameLayout.LayoutParams(px(48f), px(48f), Gravity.TOP or Gravity.END))
+        }
+        val names = skinNames(if (land) 20f else 18f, !land).also { nowTitle?.letterSpacing = .12f }
+        val info = LinearLayout(this).apply {
+            if (land) { addView(names, lin(MATCH, WRAP)); addView(keys, lin(MATCH, WRAP).apply { topMargin = px(6f) }) }
+            else { addView(keys, lin(MATCH, WRAP)); addView(names, lin(MATCH, WRAP).apply { topMargin = px(14f) }) }
+        }
+        hushParts = listOfNotNull(keys, plus, if (timerOn) bar else null)
+        main.postDelayed(hushHide, 3500)
+        return skinSplit(bar, stage, info)
+    }
+
     /** 6 楽譜（タイマーなし）：円い楽譜と、いつもの曲名・操作。絵のタップで再生・一時停止 */
     private fun buildScoreNow(): View {
         val pic = ScoreView(this).apply {
@@ -805,6 +1314,7 @@ open class MainActivity : ControllerActivity() {
     private fun buildCombo(): View {
         Pomodoro.load(this)
         if (Pomodoro.running && !TimerService.alive) TimerService.sync(this, TimerService.M_NONE)
+        if (skin != Skins.NONE) return buildSkin()
         val style = nowStyle()
         return if (style == "split") buildSplit() else buildFuse(style)
     }
@@ -1301,7 +1811,7 @@ open class MainActivity : ControllerActivity() {
         linkBtn?.let { b ->
             if (linkShown != run) {
                 linkShown = run
-                b.setImageDrawable(IconDrawable(if (run) Icon.PAUSE else Icon.PLAY, linkIcon))
+                b.setImageDrawable(IconDrawable(if (run) Icon.PAUSE else Icon.PLAY, linkIcon, skin != Skins.NONE))
                 b.contentDescription = (if (playsMusicOnly) "曲" else "タイマーと曲") + if (run) "を一時停止" else "を開始"
             }
         }
@@ -1335,7 +1845,7 @@ open class MainActivity : ControllerActivity() {
         val total = Pomodoro.total(this)
         val secs = (left + 999) / 1000
         val txt = String.format("%02d:%02d", secs / 60, secs % 60)
-        val acc = tAccent()
+        val acc = tAccent().let { if (skin == Skins.PAPER) ScoreColors.mix(it, Color.BLACK, .35f) else it }
         val p = Pomodoro.phase
         val tf = if (total > 0) 1f - left.toFloat() / total else 0f
         val c = controller
@@ -1542,18 +2052,8 @@ open class MainActivity : ControllerActivity() {
             f.addView(v, FrameLayout.LayoutParams(v.layoutParams.width, v.layoutParams.height, Gravity.CENTER))
             row.addView(f, lin(0, WRAP, weight))
         }
-        shufBtn = iconBtn(Icon.SHUFFLE, ui.mute, 48f, 12f, "シャッフル") {
-            controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }
-        }
-        repBtn = iconBtn(Icon.REPEAT, ui.mute, 48f, 12f, "リピート") {
-            controller?.let {
-                it.repeatMode = when (it.repeatMode) {
-                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
-                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
-                    else -> Player.REPEAT_MODE_OFF
-                }
-            }
-        }
+        shufBtn = iconBtn(Icon.SHUFFLE, ui.mute, 48f, 12f, "シャッフル") { toggleShuffle() }
+        repBtn = iconBtn(Icon.REPEAT, ui.mute, 48f, 12f, "リピート") { nextRepeat() }
         playBtn = iconBtn(Icon.PLAY, ui.onAccent, if (land) 64f else 72f, if (land) 19f else 22f, "再生") { togglePlay() }.apply {
             background = pressableOval(oval(ui.accent))
             elevation = pxf(4f)
@@ -1605,15 +2105,15 @@ open class MainActivity : ControllerActivity() {
         val playing = c?.isPlaying == true
         if (shownPlaying != playing) {
             shownPlaying = playing
-            playBtn?.setImageDrawable(IconDrawable(if (playing) Icon.PAUSE else Icon.PLAY, ui.onAccent))
+            playBtn?.setImageDrawable(IconDrawable(if (playing) Icon.PAUSE else Icon.PLAY, ui.onAccent, skin != Skins.NONE))
             playBtn?.contentDescription = if (playing) "一時停止" else "再生"
         }
         val shuf = c?.shuffleModeEnabled == true
-        shufBtn?.setImageDrawable(IconDrawable(Icon.SHUFFLE, if (shuf) ui.accent else ui.mute))
+        shufBtn?.setImageDrawable(IconDrawable(Icon.SHUFFLE, if (shuf) ui.accent else ui.mute, skin != Skins.NONE))
         shufBtn?.alpha = if (shuf || !ui.jacket) 1f else 0.7f
         val rep = c?.repeatMode ?: Player.REPEAT_MODE_OFF
         repBtn?.setImageDrawable(
-            IconDrawable(if (rep == Player.REPEAT_MODE_ONE) Icon.REPEAT_ONE else Icon.REPEAT, if (rep != Player.REPEAT_MODE_OFF) ui.accent else ui.mute)
+            IconDrawable(if (rep == Player.REPEAT_MODE_ONE) Icon.REPEAT_ONE else Icon.REPEAT, if (rep != Player.REPEAT_MODE_OFF) ui.accent else ui.mute, skin != Skins.NONE)
         )
         repBtn?.alpha = if (rep != Player.REPEAT_MODE_OFF || !ui.jacket) 1f else 0.7f
         repBtn?.contentDescription = when (rep) {
@@ -1676,7 +2176,7 @@ open class MainActivity : ControllerActivity() {
             setArt(near, Art.tintOf(near, seed))
             return
         }
-        val jacket = ui.jacket
+        val jacket = baseUi.jacket
         val splitAuto = splitAuto
         Thread {
             val b = Art.decodeScaled(data, 900)
@@ -1706,14 +2206,15 @@ open class MainActivity : ControllerActivity() {
         if (t != null) { lastTint = t; lastTintKey = artKey }
         applyArtToViews()
         if (splitCard != null && (t != null || !splitAuto)) applySplitBody(splitColor())
-        if (ui.jacket && t != null) {
+        if (baseUi.jacket && t != null) {
             glow?.setTint(t, true)
-            setBars(t.bg)
+            if (skin == Skins.NONE) setBars(t.bg)
         }
     }
 
     private fun applyArtToViews() {
         val a = art
+        retintSkin()
         overBg?.let { bg ->
             // 小さく縮めてから引き伸ばすと、ぼかしたような背景になる（どのAndroidでも動いて軽い）
             val src = a ?: Art.scene(sceneIndex(artSeed), 128)
@@ -1736,11 +2237,11 @@ open class MainActivity : ControllerActivity() {
             iv.setImageBitmap(b)
             wholeBox?.aspect = b.width.toFloat() / b.height
         }
-        if (ui.jacket) {
+        if (baseUi.jacket) {
             miniArt.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 128))
         } else {
             if (a != null) {
-                miniArt.background = DiscDrawable(ui.accent)
+                miniArt.background = DiscDrawable(baseUi.accent)
                 miniArt.setImageBitmap(a)
             } else {
                 miniArt.background = DiscDrawable(discColor(artSeed))
@@ -2981,38 +3482,34 @@ open class MainActivity : ControllerActivity() {
         })
         col.addView(tv(28f, ui.ink, black = true).apply { text = "開発用" })
         col.addView(tv(13.5f, ui.mute).apply {
-            text = "まだ迷っている決まりを、実際に触って比べるところです。選ぶとすぐ変わります。いつでも元に戻せます。"
+            text = "まだ迷っている決まりを、実際に触って比べるところです。項目をタップすると選べます。"
             setLineSpacing(0f, 1.4f)
         }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
 
-        val changed = Lab.changedCount(this)
-        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        tools.addView(pill(if (changed == 0) "いまは標準のまま" else "全部を元に戻す", changed > 0, 46f) {
-            if (changed > 0) {
-                Lab.reset(this)
-                picChanged()
-                toast("標準に戻しました")
-                redraw()
-            }
-        }, lin(0, WRAP, 1f))
-        tools.addView(pill("設定をコピー", false, 46f) { copyLab() }, lin(0, WRAP, 1f).apply { marginStart = px(8f) })
-        col.addView(tools, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+        /** 1行の項目。いま選んでいるものを右に出す */
+        fun row(title: String, value: String, changed: Boolean, mark: String, on: () -> Unit) = col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = px(64f)
+            setPadding(px(16f), px(10f), px(14f), px(10f))
+            background = pressable(roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(16f)), pxf(16f))
+            addView(LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(tv(16f, ui.ink, bold = true).apply { text = title })
+                addView(tv(13f, if (changed) ui.accent else ui.mute).apply { text = "いま：$value" }, lin(MATCH, WRAP).apply { topMargin = px(2f) })
+            }, lin(0, WRAP, 1f))
+            addView(tv(13f, ui.mute).apply { text = mark })
+            setOnClickListener { on() }
+        }, lin(MATCH, WRAP).apply { topMargin = px(10f) })
 
-        col.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(16f))
-            setPadding(px(16f), px(12f), px(16f), px(14f))
-            addView(tv(12.5f, ui.mute, bold = true).apply { text = "いまの流れ（左が上流、右が下流）" })
-            addView(tv(16f, ui.ink, bold = true).apply {
-                text = Lab.flow(this@MainActivity)
-                setLineSpacing(0f, 1.35f)
-            }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
-        }, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+        row(Lab.SKIN.title, Lab.SKIN.label(this), Lab.SKIN.changed(this), "見比べる ›") { trySkins() }
 
         for (ch in Lab.ALL) {
             val now = ch.get(this)
-            col.addView(tv(18f, ui.ink, black = true).apply { text = ch.title }, lin(MATCH, WRAP).apply { topMargin = px(24f) })
-            col.addView(tv(13.5f, ui.mute).apply { text = ch.question }, lin(MATCH, WRAP).apply { topMargin = px(2f); bottomMargin = px(2f) })
+            val open = labFold == ch.key
+            row(ch.title, ch.label(this), ch.changed(this), if (open) "閉じる" else "選ぶ ›") { labFold = if (open) "" else ch.key; redraw() }
+            if (!open) continue
+            col.addView(tv(13.5f, ui.mute).apply { text = ch.question }, lin(MATCH, WRAP).apply { topMargin = px(8f); bottomMargin = px(2f) })
             for ((i, o) in ch.options.withIndex()) {
                 val on = o.value == now
                 col.addView(LinearLayout(this).apply {
@@ -3048,6 +3545,31 @@ open class MainActivity : ControllerActivity() {
                 }, lin(MATCH, WRAP).apply { topMargin = px(8f) })
             }
         }
+        val changed = Lab.changedCount(this)
+        val tools = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        tools.addView(pill(if (changed == 0) "いまは標準のまま" else "全部を元に戻す", changed > 0, 46f) {
+            if (changed > 0) {
+                Lab.reset(this)
+                trying = false
+                picChanged()
+                toast("標準に戻しました")
+                redraw()
+            }
+        }, lin(0, WRAP, 1f))
+        tools.addView(pill("設定をコピー", false, 46f) { copyLab() }, lin(0, WRAP, 1f).apply { marginStart = px(8f) })
+        col.addView(tools, lin(MATCH, WRAP).apply { topMargin = px(20f) })
+
+        col.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = roundRect(if (ui.jacket) 0x47000000 else ui.surface, pxf(16f))
+            setPadding(px(16f), px(12f), px(16f), px(14f))
+            addView(tv(12.5f, ui.mute, bold = true).apply { text = "いまの流れ（左が上流、右が下流）" })
+            addView(tv(16f, ui.ink, bold = true).apply {
+                text = Lab.flow(this@MainActivity)
+                setLineSpacing(0f, 1.35f)
+            }, lin(MATCH, WRAP).apply { topMargin = px(4f) })
+        }, lin(MATCH, WRAP).apply { topMargin = px(12f) })
+
         val y = labScroll
         if (y > 0) scroll.post { scroll.scrollTo(0, y) }
         return scroll
@@ -3057,6 +3579,7 @@ open class MainActivity : ControllerActivity() {
     private fun copyLab() {
         val sb = StringBuilder("BGプレーヤー 開発用の設定（版${Updater.installedVersion(this)}）\n")
         for (ch in Lab.ALL) sb.append("・${ch.title}：${ch.label(this)}${if (ch.changed(this)) "" else "（標準）"}\n")
+        sb.append("・${Lab.SKIN.title}：${Lab.SKIN.label(this)}${if (Lab.SKIN.changed(this)) "" else "（標準）"}\n")
         for ((name, slot) in Lab.picSlots(this)) sb.append("・$name：${Scenery.of(Lab.slot(this, slot))?.label ?: "曲のジャケット"}\n")
         sb.append("・再生中の画面：${Prefs.comboStyle(this)}、板の色：${bodies.getOrNull(Prefs.bodyColor(this))?.first ?: "ジャケットに合わせる"}\n")
         sb.append("・流れ：${Lab.flow(this).replace("\n", " ／ ")}\n気になったこと：")
@@ -4046,6 +4569,7 @@ open class MainActivity : ControllerActivity() {
         tDur?.text = fmtMs(dur)
         turntable?.progress = frac
         fuseView?.songFrac = frac
+        (seek as? SkinSeek)?.listen(fuseView?.title ?: "", c.isPlaying)
         if (miniBox.visibility == View.VISIBLE) miniBar.progress = (frac * 1000).toInt()
         comboBar?.progress = (frac * 1000).toInt()
     }
@@ -4118,6 +4642,7 @@ open class MainActivity : ControllerActivity() {
         main.removeCallbacks(disarm)
         main.removeCallbacks(hideBar)
         main.removeCallbacks(tapeHide)
+        main.removeCallbacks(hushHide)
         super.onDestroy()
     }
 

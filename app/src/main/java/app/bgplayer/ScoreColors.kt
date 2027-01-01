@@ -16,6 +16,8 @@ import kotlin.math.sqrt
 object ScoreColors {
     /** 黒い紙 */
     const val PAPER = 0xFF232121.toInt()
+    /** 白い紙（背景の案「白い紙に墨」） */
+    const val LIGHT = 0xFFECE5D8.toInt()
     /** 「主役」以外の線 */
     const val GREY = 0xFF77736D.toInt()
 
@@ -79,7 +81,13 @@ object ScoreColors {
     }
 
     /** 黒い紙の上で見えるまで、色みを保って明るくする */
-    private fun lift(c: Int): Int {
+    private fun lift(c: Int, light: Boolean = false): Int {
+        if (light) { // 白い紙の上では、逆に暗くする
+            var x = c
+            var n = 0
+            while (n++ < 24 && ColorUtils.calculateContrast(x, LIGHT) < 3.2) x = Color.rgb(Color.red(x) * 23 / 25, Color.green(x) * 23 / 25, Color.blue(x) * 23 / 25)
+            return x
+        }
         val v = floatArrayOf(Color.red(c).toFloat(), Color.green(c).toFloat(), Color.blue(c).toFloat())
         fun out() = Color.rgb(v[0].toInt().coerceIn(0, 255), v[1].toInt().coerceIn(0, 255), v[2].toInt().coerceIn(0, 255))
         var i = 0
@@ -91,23 +99,23 @@ object ScoreColors {
     }
 
     /** n 色を選ぶ。byArea なら面積の順、そうでなければ鮮やかな順 */
-    fun palette(art: Bitmap, n: Int, byArea: Boolean): IntArray {
+    fun palette(art: Bitmap, n: Int, byArea: Boolean, light: Boolean = false): IntArray {
         val all = areas(art)
-        val from = if (byArea) all else all.sortedByDescending { vivid(lift(it.color)) + sqrt(it.part) * .4f }
+        val from = if (byArea) all else all.sortedByDescending { vivid(lift(it.color, light)) + sqrt(it.part) * .4f }
         val o = ArrayList<Int>()
         for (a in from) {
-            val c = lift(a.color)
+            val c = lift(a.color, light)
             if (o.none { gap(lab(it), lab(c)) < .085f }) o.add(c)
         }
-        if (o.isEmpty()) o.add(0xFFD8D2C6.toInt())
+        if (o.isEmpty()) o.add(if (light) 0xFF4A433C.toInt() else 0xFFD8D2C6.toInt())
         var i = 0
-        while (o.size < n && i < 5) { o.add(mix(o[i % o.size], if (i % 2 == 1) Color.WHITE else 0xFF8A8580.toInt(), .5f)); i++ }
+        while (o.size < n && i < 5) { o.add(mix(o[i % o.size], if (i % 2 == 1) (if (light) Color.BLACK else Color.WHITE) else 0xFF8A8580.toInt(), .5f)); i++ }
         return IntArray(n) { o[it % o.size] }
     }
 
     /** 役割が決まっている3色：鮮やかで明るい順。最後の1色は沈ませる */
-    fun trio(art: Bitmap, byArea: Boolean): IntArray {
-        val q = palette(art, 3, byArea).sortedByDescending { vivid(it) }
-        return intArrayOf(q[0], q[1], mix(q[2], PAPER, .38f))
+    fun trio(art: Bitmap, byArea: Boolean, light: Boolean = false): IntArray {
+        val q = palette(art, 3, byArea, light).sortedByDescending { vivid(it) }
+        return intArrayOf(q[0], q[1], mix(q[2], if (light) LIGHT else PAPER, .38f))
     }
 }

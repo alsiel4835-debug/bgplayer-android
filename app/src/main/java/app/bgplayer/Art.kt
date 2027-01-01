@@ -225,7 +225,7 @@ object Art {
         }
     }
 
-    private fun capLum(c: Int, max: Double): Int {
+    fun capLum(c: Int, max: Double): Int {
         var x = c or 0xFF000000.toInt()
         var i = 0
         while (ColorUtils.calculateLuminance(x) > max && i < 30) {
