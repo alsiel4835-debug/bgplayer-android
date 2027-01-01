@@ -163,6 +163,8 @@ object ScoreOpts {
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
         "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準5" to mapOf(BAR to 1, LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準6" to mapOf(LINES to 16, SHAPE to 0, INK to 5, FILTER to 3, POWER to 40, LINK to 6, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "標準4・棒は透明" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 50, ROLE to 2, PICK to 1, COLORS to 4),
