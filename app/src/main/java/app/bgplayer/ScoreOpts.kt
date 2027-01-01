@@ -33,8 +33,8 @@ object ScoreOpts {
         )
     )
     val BAR = Knob(
-        "bar", "縦棒", 0, listOf("出す", "出さない"),
-        listOf("音の高さごとの棒が、外へ伸び縮みする。", "棒を消して、円だけで見せる。「音名の輪」「音名の縦幅」では、つなぎ（鳴った線どうし）が、鳴っている音名どうしを結ぶ。")
+        "bar", "縦棒", 0, listOf("見せる", "透明"),
+        listOf("音の高さごとの棒が、外へ伸び縮みする。", "棒だけが見えなくなる。つなぎは、見せているときと同じ場所を結ぶ。")
     )
     val FADE = Knob(
         "fade", "外へ行くほど薄く", 0, listOf("しない", "少し", "消えるまで"),
@@ -57,7 +57,7 @@ object ScoreOpts {
             "円が立体的に傾いて回る。音が強いほど大きく傾く。",
             "その曲を聴くたびに輪が1本増える（30秒以上聴いたら1回）。いちばん外の輪は、聴いている間に伸びていく。",
             "円の1周が、いま流している曲の並び全体。済んだ曲・いまの曲・これからの曲が分かる。",
-            "円の1周が12の音。鳴っている音の所だけ、円が上下にふくらんで震える。「縦棒」を出さないと、広く大きく見える。"
+            "円の1周が12の音。鳴っている音の所だけ、円が上下にふくらんで震える。「縦棒」を透明にすると、広く大きく見える。"
         )
     )
     val FILTER = Knob(
@@ -158,6 +158,7 @@ object ScoreOpts {
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
         "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準4・棒は透明" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
         "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),

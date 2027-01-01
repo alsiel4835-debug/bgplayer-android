@@ -93,7 +93,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
     private val filter = ScoreFilter()
     private var plate = false
-    private var bars = true // 縦棒を出すか
+    private var bars = true // 縦棒を見せるか。見せなくても場所は動いていて、つなぎはその先どうしを結ぶ
     private var glass = 0; private var power = 0f // フィルターの種類と強さ
     private var shotAt = 0L
     private var sway = 0; private var swaySize = 0f // 円のふるえ
@@ -503,7 +503,7 @@ class ScoreView(context: Context) : FuseView(context) {
 
     /** 輪をまたぐつなぎ */
     private fun between(c: Canvas, s: Sheet) {
-        if (link == 6) { if (!bars && (ringUse == 5 || ringUse == 13)) noteChords(c, s) else chords(c, s) }
+        if (link == 6) chords(c, s)
         if (link == 7) across(c, s)
     }
 
@@ -864,35 +864,6 @@ class ScoreView(context: Context) : FuseView(context) {
         return if (u >= 1f) 0f else (.5f + .5f * cos(u * TAU / 2)).let { it * sqrt(it) }
     }
 
-    /** 縦棒がないときの和音：鳴っている音名どうし（強い順に7つまで）を結ぶ。濃さは曲の音量で変わる */
-    private fun noteChords(c: Canvas, s: Sheet) {
-        val on = ArrayList<FloatArray>() // x, y, 強さ, 番号
-        val cols = ArrayList<Int>()
-        s.rings.forEachIndexed { j, r ->
-            for (k in 0 until 12) {
-                val v = r.swell[k]
-                if (v < .12f) continue
-                val at = (k + .5f) / 12
-                val a = at * TAU - TAU / 4
-                val p = (r.rNow + bendAt(r, at)) * s2
-                on.add(floatArrayOf(cx + cos(a) * p, cy + sin(a) * p, min(1f, (v - .12f) / .3f), j * 12f + k))
-                cols.add(ringColor(s, j, .25f + .75f * v))
-            }
-        }
-        val pick = on.indices.sortedByDescending { on[it][2] }.take(7)
-        for (i in pick.indices) for (k in 0 until i) {
-            val a = on[pick[i]]; val b = on[pick[k]]
-            val tied = min(a[2], b[2])
-            val alpha = tied * min(1f, .3f + .85f * bond)
-            if (alpha < .05f) continue
-            val col = ScoreColors.mix(cols[pick[i]], cols[pick[k]], .5f)
-            val seed = (a[3] * 31 + b[3] * 17).toInt()
-            if (look != 5) join(c, a[0], a[1], b[0], b[1], col, alpha, .5f + .9f * bond, seed)
-            else sand(c, a[0], a[1], b[0], b[1], col, min(1f, alpha * 1.25f) * FADE_LINK[fade],
-                (hypot(b[0] - a[0], b[1] - a[1]) / s2 * (34f + 150f * bond) * (.25f + .75f * tied)).toInt() + 3, s2 * (.02f - .012f * bond), seed, false)
-        }
-    }
-
     /** まるい五線譜：12時がいま。音符は左回りに流れ、1周する前に薄れる */
     private fun staff(c: Canvas, r: Ring) {
         val gap = .038f
@@ -971,20 +942,22 @@ class ScoreView(context: Context) : FuseView(context) {
     }
 
     /** 線の長さ・向き・色を決める */
-    /** 「音名の縦幅」で縦棒を出さないとき、空いた所いっぱいに広げた輪の場所 */
+    /** 「音名の縦幅」で縦棒が透明のとき、空いた所いっぱいに広げた輪の場所 */
     private fun wideAt(j: Int, n: Int) = if (n < 2) .7f else .545f + .31f * j / (n - 1)
 
     private fun place(s: Sheet) {
         s.rings.forEachIndexed { j, r ->
-            r.rNow = if (!bars && ringUse == 13) wideAt(j, s.rings.size) else r.r + .022f * r.mean
+            // 円を広げても、縦棒の場所（＝つなぎの形）は変えない
+            val root = r.r + .022f * r.mean
+            r.rNow = if (!bars && ringUse == 13) wideAt(j, s.rings.size) else root
             val turnBy = if (turn == 0) 0f else if (turn == 2 && j % 2 == 1) -rot else rot
             for (q in r.lines) {
-                val room = .97f - r.rNow - q.rest
+                val room = .97f - root - q.rest
                 val y = r.len * .8f * max(-.08f, q.x) * reach / room
                 val o = if (y < .75f) y else .75f + .25f * tanh((y - .75f) * 4)
                 q.a = q.angle + turnBy
-                q.inner = r.rNow - .03f
-                q.outer = r.rNow + q.rest + room * o
+                q.inner = root - .03f
+                q.outer = root + q.rest + room * o
                 q.px = cx + s2 * q.outer * cos(q.a)
                 q.py = cy + s2 * q.outer * sin(q.a)
                 q.zz = if (shape == 3) .4f + q.z * .6f else q.z
