@@ -10,7 +10,6 @@ import kotlin.math.log10
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -25,8 +24,7 @@ class SoundLevels {
         private const val ROWS = 64
     }
 
-    private val cosT = FloatArray(N / 2) { cos(2 * PI * it / N).toFloat() }
-    private val sinT = FloatArray(N / 2) { -sin(2 * PI * it / N).toFloat() }
+    private val fft = Fft(N)
     private val win = FloatArray(N) { (0.5 - 0.5 * cos(2 * PI * it / N)).toFloat() }
     private val buf = FloatArray(N)
     private val re = FloatArray(N)
@@ -152,7 +150,7 @@ class SoundLevels {
             re[i] = v * win[i]
             im[i] = 0f
         }
-        fft()
+        fft.run(re, im)
         for (k in 0 until N / 2) mag[k] = hypot(re[k], im[k])
         val rms = sqrt(e / N)
         envTop = max(rms, envTop * exp(-dt / 60f)).coerceAtLeast(0.01f)
@@ -241,41 +239,6 @@ class SoundLevels {
             if (jump[(c % n).toInt()] > 0.1f) beats += 1f / 12f
             hardN++
             hard += (share[((c + 3) % n).toInt()] - hard) / min(hardN, 60)
-        }
-    }
-
-    private fun fft() {
-        var j = 0
-        for (i in 1 until N) {
-            var b = N shr 1
-            while (j and b != 0) { j = j xor b; b = b shr 1 }
-            j = j xor b
-            if (i < j) {
-                var t = re[i]; re[i] = re[j]; re[j] = t
-                t = im[i]; im[i] = im[j]; im[j] = t
-            }
-        }
-        var len = 2
-        while (len <= N) {
-            val h = len / 2
-            val s = N / len
-            var i = 0
-            while (i < N) {
-                for (k in 0 until h) {
-                    val c = cosT[k * s]
-                    val d = sinT[k * s]
-                    val p = i + k
-                    val q = p + h
-                    val x = re[q] * c - im[q] * d
-                    val y = re[q] * d + im[q] * c
-                    re[q] = re[p] - x
-                    im[q] = im[p] - y
-                    re[p] += x
-                    im[p] += y
-                }
-                i += len
-            }
-            len = len shl 1
         }
     }
 }

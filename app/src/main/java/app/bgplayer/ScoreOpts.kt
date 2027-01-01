@@ -37,13 +37,22 @@ object ScoreOpts {
         listOf("線の先まで同じ濃さ。", "先のほうが少し薄くなる。つなぎの線も少し薄くなる。", "内側から出て、先は溶けるように消える。つなぎの線はうっすら残る。")
     )
     val RING = Knob(
-        "ring", "円の使い方", 0, listOf("今のまま", "曲の地図", "音量の弧", "数秒の跡", "1本だけ"),
+        "ring", "円の使い方", 0, listOf("今のまま", "曲の地図", "音量の弧", "数秒の跡", "1本だけ",
+            "音名の輪", "まるい五線譜", "惑星の軌道", "形が変わる円", "切れた円がつながる", "傾く円", "年輪", "プレイリストの輪"),
         listOf(
             "グループごとに2本の円。線の土台。",
             "円の1周が曲の長さ。12時から右回りに、そのときの音の強さを刻む。内側が低い音、外側が高い音。一度聴いた所は曲ごとに覚えていて、次は薄く出る。",
             "その高さの音が強いほど、12時から弧が長く伸びる。",
             "10秒で1周しながら、鳴った音を円に残す。古い跡から薄れていく。",
-            "グループごとに1本だけ。ふだんは薄く、鳴ると濃く太くなる。"
+            "グループごとに1本だけ。ふだんは薄く、鳴ると濃く太くなる。",
+            "円を12の音（C＝ド から右回り）に分け、鳴っている音が光る。和音ごとに光る形が変わる。内側が低い音域。",
+            "円を五線に見立て、メロディーらしい音を音符にして並べる。12時がいまで、左回りに流れていく。歌や楽器が重なると外れることもある。",
+            "円ごとに星が1つ。その高さの音が強いほど、速く大きく回る。",
+            "円そのものが、音に合わせて外へふくらむ。",
+            "静かなときは切れ切れの円。音が満ちると、1本につながる。",
+            "円が立体的に傾いて回る。音が強いほど大きく傾く。",
+            "その曲を聴くたびに輪が1本増える（30秒以上聴いたら1回）。いちばん外の輪は、聴いている間に伸びていく。",
+            "円の1周が、いま流している曲の並び全体。済んだ曲・いまの曲・これからの曲が分かる。"
         )
     )
     val FILTER = Knob(
@@ -70,6 +79,15 @@ object ScoreOpts {
     )
     private val ONOFF = listOf("オフ", "オン")
     val CALM = Knob("calm", "静かな曲をおだやかに見せる", 60, min = 0, max = 100, step = 10, unit = "%")
+    val SWAY = Knob(
+        "sway", "円のふるえ", 0, listOf("しない", "音の強さで", "音の高さで", "強さと高さで"),
+        listOf(
+            "円は丸いまま。", "弦をはじいたように、強く鳴るほど大きくふるえる。波の数は変わらない。",
+            "低い音は大きくゆるい波、高い音は細かい波になる。鳴っている間の大きさは、ほぼ同じ。",
+            "高さで波の細かさ、強さで大きさが変わる。いちばん表情が出る。"
+        )
+    )
+    val SWAY_SIZE = Knob("swaySize", "円のふるえの大きさ", 50, min = 10, max = 100, step = 10, unit = "%")
     val TEMPO = Knob(
         "tempo", "テンポに合わせて速く動かす", 0, ONOFF,
         listOf("どの曲も同じ速さで動く。", "音の細かい曲ほど、伸び縮みが速くなる。ゆっくりした曲は変わらない。（「きびきび」「はじく」はもともと速いので、変わらない）")
@@ -103,7 +121,7 @@ object ScoreOpts {
 
     val PARTS = listOf(
         "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, LINK),
-        "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, TURN, LAP),
+        "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, SWAY, SWAY_SIZE, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
     val ALL = PARTS.flatMap { it.second }
@@ -113,6 +131,7 @@ object ScoreOpts {
     /** いまの組み合わせでは効かないつまみは出さない */
     fun shown(c: Context, k: Knob) = when (k) {
         LAP -> TURN.get(c) != 0
+        SWAY_SIZE -> SWAY.get(c) != 0
         POWER -> FILTER.get(c) != 0
         COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
         else -> true
@@ -124,6 +143,7 @@ object ScoreOpts {
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
+        "ふるえる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
@@ -148,5 +168,8 @@ object ScoreOpts {
 
     /** 曲の性格（0＝激しい〜1＝静か）。一度調べた曲は覚えておき、次は最初から合った形で出す */
     fun soft(c: Context, title: String): Float = sp(c).getFloat("soft:${title.hashCode()}", -1f)
+    /** この曲を聴いた回数（「年輪」） */
+    fun plays(c: Context, title: String) = sp(c).getInt("plays:${title.hashCode()}", 0)
+    fun addPlay(c: Context, title: String) = sp(c).edit().putInt("plays:${title.hashCode()}", plays(c, title) + 1).apply()
     fun setSoft(c: Context, title: String, v: Float) = sp(c).edit().putFloat("soft:${title.hashCode()}", v).apply()
 }

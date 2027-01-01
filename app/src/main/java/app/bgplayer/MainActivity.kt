@@ -3559,6 +3559,7 @@ open class MainActivity : ControllerActivity() {
             col.removeAllViews()
             fun changed() {
                 pic.reload()
+                updateQueueRing(controller)
                 fill()
             }
             col.addView(tv(14f, ui.mute).apply {
@@ -4000,6 +4001,7 @@ open class MainActivity : ControllerActivity() {
         refreshNow(c)
         refreshMini(c)
         updateArt(c)
+        updateQueueRing(c)
         preloadNear()
         val id = c?.currentMediaItem?.mediaId
         if (id != lastMediaId) {
@@ -4007,6 +4009,23 @@ open class MainActivity : ControllerActivity() {
             listAdapter?.notifyDataSetChanged()
         }
         onTick()
+    }
+
+    /** 楽譜の「プレイリストの輪」に、流す順（シャッフル中はその順）の曲の長さを渡す */
+    private fun updateQueueRing(c: Player?) {
+        val v = fuseView as? ScoreView ?: return
+        if (c == null || !v.wantsQueue) return
+        val t = c.currentTimeline
+        val lens = ArrayList<Float>(t.windowCount)
+        var at = 0
+        var i = t.getFirstWindowIndex(c.shuffleModeEnabled)
+        while (i >= 0 && lens.size < t.windowCount) {
+            if (i == c.currentMediaItemIndex) at = lens.size
+            lens.add((c.getMediaItemAt(i).mediaId.toLongOrNull()?.let { byId[it] }?.durationMs ?: 180_000L) / 1000f)
+            i = t.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+        }
+        v.queue = lens.toFloatArray()
+        v.queueAt = at
     }
 
     override fun onTick() {

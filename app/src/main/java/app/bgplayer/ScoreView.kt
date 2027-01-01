@@ -66,6 +66,15 @@ class ScoreView(context: Context) : FuseView(context) {
         var rNow = r
         /** 「数秒の跡」：円を TRAIL 個に分けた、それぞれの強さ */
         val trail = FloatArray(TRAIL)
+        /** 円のふるえ：波の細かさごとの大きさと、円の1周を BINS 個に分けた所のずれ */
+        val modes = FloatArray(WAVES.size)
+        val bend = FloatArray(ScoreMap.BINS)
+        /** ほかの円の使い方：高さ6つに分けた強さ、ならした強さ、星の位置、傾きの向き、音名ごとの強さ */
+        val form = FloatArray(WAVES.size)
+        var calm = 0f
+        var orbit = r * 7f % 1f
+        var axis = r * 23f % TAU
+        val chroma = FloatArray(12)
     }
 
     private class Sheet(val title: String, val rings: List<Ring>, var soft: Float)
@@ -83,6 +92,8 @@ class ScoreView(context: Context) : FuseView(context) {
     private val filter = ScoreFilter()
     private var glass = 0; private var power = 0f // フィルターの種類と強さ
     private var shotAt = 0L
+    private var sway = 0; private var swaySize = 0f // 円のふるえ
+    private var swing = 0f
     private var ringUse = 0 // 円の使い方
     private var look = 0; private var fade = 0 // 線の見た目と、外へ行くほど薄くするか
     private var tempo = false; private var haste = 1f // 曲の細かさに合わせた、動きの速さ（1＝選んだ動き方のまま）
@@ -96,6 +107,20 @@ class ScoreView(context: Context) : FuseView(context) {
     private var lastAt = 0L
     private var rot = 0f
     private var turnSpeed = 0f
+    private val pitch = SoundPitch()
+    private class Note(val midi: Int, val at: Float, var end: Float)
+    private val song = ArrayDeque<Note>() // 「まるい五線譜」の音符
+    private var clock = 0f
+    private var middle = 72f // 五線の真ん中に置く高さ
+    private var counted = false // この曲を「聴いた回数」に数えたか
+    private var countFrom = 0f
+    private var lastFrac = 0f
+    /** 「プレイリストの輪」：流す順に並べた曲の長さと、いまの曲が何番目か */
+    var queue = FloatArray(0)
+        set(v) { field = v; invalidate() }
+    val wantsQueue get() = ringUse == 12
+    var queueAt = 0
+        set(v) { if (field != v) { field = v; invalidate() } }
     private var head = 0f // 「数秒の跡」の針の位置（0〜1）
     private val path = Path()
     private val m = Matrix()
@@ -119,6 +144,7 @@ class ScoreView(context: Context) : FuseView(context) {
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
         look = ScoreOpts.INK.get(c); fade = ScoreOpts.FADE.get(c)
         glass = ScoreOpts.FILTER.get(c); power = ScoreOpts.POWER.get(c) / 100f; shotAt = 0L
+        sway = ScoreOpts.SWAY.get(c); swaySize = ScoreOpts.SWAY_SIZE.get(c) / 100f
         ringUse = ScoreOpts.RING.get(c)
         calm = ScoreOpts.CALM.get(c) / 100f
         tempo = ScoreOpts.TEMPO.get(c) == 1; levels.fine = ScoreOpts.SENSE.get(c) == 1
@@ -170,6 +196,7 @@ class ScoreView(context: Context) : FuseView(context) {
         if (playingTitle != s.title) {
             playingTitle?.let { ScoreMap.of(context, it).save() }
             playingTitle = s.title
+            counted = false; countFrom = 0f; song.clear()
             softSaved = false
             nextSoft = -1f
             linkAlpha = 1f
@@ -233,11 +260,98 @@ class ScoreView(context: Context) : FuseView(context) {
             r.mean = sum / r.lines.size
             if (run) r.trail[to] = max(r.trail[to], min(1f, raw.average().toFloat() * 2.2f))
         }
+        if (ringUse >= 5) stepRings(s, run, heard, amount, dt)
+        if (sway != 0) {
+            swing = (swing + dt) % 1000f
+            s.rings.forEachIndexed { j, r -> if (shake(r, j, s.rings.size, heard, amount, dt)) busy = true }
+        }
         for (r in s.rings) for (q in r.lines) {
             val on = q === lead
             q.lead += ((if (on) 1f else 0f) - q.lead) * min(1f, dt * if (on) 16f else 3f)
         }
         if (run || (busy && active)) postInvalidateOnAnimation() else lastAt = 0L
+    }
+
+    /** 輪 j の受け持つ高さを6つに分けた、それぞれの強さを want に入れる。合計を返す */
+    private fun split(j: Int, n: Int, heard: Boolean, amount: Float): Float {
+        val k = WAVES.size
+        val b0 = 2f + 86f * j / n
+        val step = 86f / n / k
+        var sum = 0f
+        for (i in 0 until k) {
+            var v = 0f
+            if (heard) {
+                var b = b0 + step * i
+                while (b < b0 + step * (i + 1)) { v = max(v, levels.level(b.toInt()) * amount); b += 3f }
+            }
+            want[i] = v
+            sum += v
+        }
+        return sum
+    }
+
+    /** 音名・五線譜・惑星など、円の使い方ごとの動きを進める */
+    private fun stepRings(s: Sheet, run: Boolean, heard: Boolean, amount: Float, dt: Float) {
+        val n = s.rings.size
+        if (run && motion) clock += dt
+        if (ringUse == 5 || ringUse == 6) {
+            if (!heard) pitch.fade(dt)
+            else if (pitch.update(dt) && ringUse == 6) {
+                val now = pitch.melody
+                val old = song.lastOrNull()
+                if (now >= 0) {
+                    middle += (now - middle) * .03f
+                    if (old != null && old.midi == now && clock - old.end < .2f) old.end = clock else song.addLast(Note(now, clock, clock))
+                }
+                while (song.isNotEmpty() && clock - song.first().end > STAFF_SEC) song.removeFirst()
+            }
+        }
+        s.rings.forEachIndexed { j, r ->
+            val v = min(1f, split(j, n, heard, amount) / WAVES.size * 1.8f)
+            r.calm += (v - r.calm) * min(1f, dt * if (v > r.calm) 5f else 1.8f)
+            for (i in want.indices) r.form[i] += (want[i] - r.form[i]) * min(1f, dt * if (want[i] > r.form[i]) 14f else 4f)
+            if (run && motion) {
+                r.orbit = (r.orbit + dt * (.015f + .32f * r.calm * r.calm) * if (j % 2 == 0) 1 else -1) % 1f
+                r.axis = (r.axis + dt * (.12f + .05f * j) * if (j % 2 == 0) 1 else -1) % TAU
+            }
+            if (ringUse == 5) {
+                r.chroma.fill(0f)
+                for (k in SoundPitch.NOTES * j / n until SoundPitch.NOTES * (j + 1) / n) {
+                    val c = (SoundPitch.LOW + k) % 12
+                    r.chroma[c] = max(r.chroma[c], pitch.notes[k])
+                }
+            }
+        }
+    }
+
+    /**
+     * 円のふるえを進める。円は両端のつながった弦と同じで、その場でふくらみ、へこむ（波は横へ流れない）。
+     * 受け持つ高さを WAVES 個に分け、低いほうを大きくゆるい波、高いほうを細かい波にして重ねる。
+     */
+    private fun shake(r: Ring, j: Int, n: Int, heard: Boolean, amount: Float, dt: Float): Boolean {
+        val k = WAVES.size
+        val sum = split(j, n, heard, amount)
+        when (sway) {
+            1 -> { val v = sum / k * 1.6f; want.fill(0f); want[min(k - 1, 1 + j)] = min(1.2f, v) }
+            2 -> { val g = min(1f, sum * 1.5f) * amount; for (i in 0 until k) want[i] = want[i] / (sum + .05f) * g }
+        }
+        var big = 0f
+        for (i in 0 until k) {
+            // はじいたように、すぐ大きくなって、ゆっくりおさまる
+            r.modes[i] += (want[i] - r.modes[i]) * min(1f, dt * if (want[i] > r.modes[i]) 20f else 4f)
+            big = max(big, r.modes[i])
+        }
+        // となりの輪にぶつからない大きさまで
+        val size = .06f * swaySize * if (n > 3) .7f else 1f
+        r.bend.fill(0f)
+        for (i in 0 until k) {
+            val a = r.modes[i] * size * (1f - .09f * i) * cos(swing * TAU * (1.6f + .7f * i) + j)
+            if (abs(a) < .0002f) continue
+            for (x in r.bend.indices) r.bend[x] += a * sin(TAU * WAVES[i] * x / r.bend.size + j * 1.3f + i)
+        }
+        val most = size * 1.15f
+        for (x in r.bend.indices) r.bend[x] = most * tanh(r.bend[x] / most)
+        return big > .01f
     }
 
     /** 鳴った線から、まわりの線への伝わり方 */
@@ -276,6 +390,10 @@ class ScoreView(context: Context) : FuseView(context) {
 
     /** 曲の性格（波にするか、まっすぐか）を聴きながら決め、曲ごとに覚える */
     private fun learn(s: Sheet) {
+        // 聴いた回数：30秒聴いたら1回。同じ曲をくり返したら、もう一度数える
+        if (songFrac < .1f && lastFrac > .9f) { counted = false; countFrom = levels.heardSec }
+        lastFrac = songFrac
+        if (!counted && levels.heardSec - countFrom > 30f) { counted = true; ScoreOpts.addPlay(context, s.title) }
         if (levels.heardSec < 6f || nextSoft >= 0f) return
         val v = levels.soft
         val known = ScoreOpts.soft(context, s.title) >= 0f
@@ -366,11 +484,21 @@ class ScoreView(context: Context) : FuseView(context) {
         val a0 = if (role == 0 || role == 4) 1f else .55f
         // 線をやわらかくしたときは、輪も控えめにする
         val a = a0 * (if (look == 0) 1f else .6f) * FADE_RING[fade]
+        if (ringUse >= 5) { moreRing(c, s, r, j); return }
         if (ringUse != 0) { useRing(c, s, r, j); return }
+        if (sway != 0) {
+            // ふるえている円は、強く鳴るほど色をつけて目立たせる
+            val v = min(1f, r.modes.max() * 1.3f)
+            ink(stroke, ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, v), .3f + .7f * v), .5f + .4f * v)
+            stroke.strokeWidth = w1 * (1f + .5f * v)
+            hoop(c, r, r.rNow)
+            hoop(c, r, r.rNow - .022f, -1f)
+            return
+        }
         ink(stroke, when (role) { 0 -> part(j); 4 -> part(3); 1 -> step(pal, (j + .5f) / s.rings.size); else -> 0xFFA8A298.toInt() }, a)
         stroke.strokeWidth = w1
-        c.drawCircle(cx, cy, s2 * r.rNow, stroke)
-        c.drawCircle(cx, cy, s2 * (r.rNow - .022f), stroke)
+        hoop(c, r, r.rNow)
+        hoop(c, r, r.rNow - .022f)
     }
 
     /** 画面が隠れたら、「曲の地図」をファイルに残す */
@@ -384,6 +512,7 @@ class ScoreView(context: Context) : FuseView(context) {
     private val ticks = Array(LEVELS) { FloatArray(ScoreMap.BINS * 13 * 2) }
     private val tickN = IntArray(LEVELS)
     private val whole = FloatArray(ScoreMap.BINS)
+    private val want = FloatArray(WAVES.size)
 
     /** 円の色。v は強さ（0〜1）：色の役割が輪ごとに決まっていないときは、強いほど目立つ色にする */
     private fun ringColor(s: Sheet, j: Int, v: Float): Int = when (role) {
@@ -433,10 +562,10 @@ class ScoreView(context: Context) : FuseView(context) {
         } else strokes(alpha, w1 * .8f) { c.drawLines(ticks[group], 0, n, stroke) }
     }
 
-    private fun base(c: Canvas, radius: Float, alpha: Float) {
+    private fun base(c: Canvas, r: Ring, radius: Float, alpha: Float) {
         ink(stroke, 0xFFA8A298.toInt(), alpha)
         stroke.strokeWidth = max(1f, w1 * .6f)
-        c.drawCircle(cx, cy, s2 * radius, stroke)
+        hoop(c, r, radius)
     }
 
     private fun useRing(c: Canvas, s: Sheet, r: Ring, j: Int) {
@@ -445,14 +574,14 @@ class ScoreView(context: Context) : FuseView(context) {
         val radius = r.rNow - .011f
         when (ringUse) {
             1 -> { // 曲の地図：前半の組＝もう過ぎた所、後半の組＝前に聴いたときの記録（この先）
-                base(c, radius, .18f)
+                base(c, r, radius, .18f)
                 ScoreMap.of(context, s.title).read(j, s.rings.size, whole)
                 val half = LEVELS / 2
                 val now = songFrac * ScoreMap.BINS
                 for (i in whole.indices) {
                     val v = whole[i]
                     if (v < 0) continue
-                    tick(min(half - 1, (v * half).toInt()) + if (i <= now) 0 else half, (i + .5f) / ScoreMap.BINS, radius, v.pow(1.5f), high, i + j * 300)
+                    tick(min(half - 1, (v * half).toInt()) + if (i <= now) 0 else half, (i + .5f) / ScoreMap.BINS, radius + bendAt(r, (i + .5f) / ScoreMap.BINS), v.pow(1.5f), high, i + j * 300)
                 }
                 for (k in 0 until half) {
                     val col = ringColor(s, j, (k + .5f) / half)
@@ -461,32 +590,32 @@ class ScoreView(context: Context) : FuseView(context) {
                 }
                 val a = songFrac * TAU - TAU / 4
                 ink(fillP, 0xFFF3F0E8.toInt(), .9f)
-                c.drawCircle(cx + cos(a) * radius * s2, cy + sin(a) * radius * s2, w1 * 1.3f, fillP)
+                val p = (radius + bendAt(r, songFrac)) * s2
+                c.drawCircle(cx + cos(a) * p, cy + sin(a) * p, w1 * 1.3f, fillP)
             }
             2 -> { // 音量の弧
-                base(c, radius, .18f)
+                base(c, r, radius, .18f)
                 val v = min(1f, r.mean * 2.2f)
                 val col = ringColor(s, j, v)
                 if (look == 5) {
                     for (i in 0 until ScoreMap.BINS) {
                         val at = (i + .5f) / ScoreMap.BINS
                         if (at > v) break
-                        tick(0, at, radius, .45f, high * .5f, i + j * 300)
+                        tick(0, at, radius + bendAt(r, at), .45f, high * .5f, i + j * 300)
                     }
                     flush(c, 0, col, .85f)
                 } else {
-                    rect.set(cx - s2 * radius, cy - s2 * radius, cx + s2 * radius, cy + s2 * radius)
                     ink(stroke, col, 1f)
-                    strokes(.9f, w1 * 2.6f) { c.drawArc(rect, -90f, 360f * v, false, stroke) }
+                    strokes(.9f, w1 * 2.6f) { hoop(c, r, radius, upTo = v) }
                 }
             }
             3 -> { // 数秒の跡
-                base(c, radius, .18f)
+                base(c, r, radius, .18f)
                 for (i in 0 until TRAIL) {
                     val v = r.trail[i]
                     if (v < .04f) continue
                     val age = ((head - i / TRAIL.toFloat()) % 1f + 1f) % 1f
-                    tick(min(LEVELS - 1, (age * LEVELS).toInt()), (i + .5f) / TRAIL, radius, v, high, i + j * 300)
+                    tick(min(LEVELS - 1, (age * LEVELS).toInt()), (i + .5f) / TRAIL, radius + bendAt(r, (i + .5f) / TRAIL), v, high, i + j * 300)
                 }
                 for (k in 0 until LEVELS) {
                     val young = 1f - (k + .5f) / LEVELS
@@ -496,9 +625,242 @@ class ScoreView(context: Context) : FuseView(context) {
             else -> { // 1本だけ
                 val v = min(1f, r.mean * 2.5f)
                 ink(stroke, ringColor(s, j, v), 1f)
-                strokes(.15f + .8f * v, w1 * (1f + 2f * v)) { c.drawCircle(cx, cy, s2 * radius, stroke) }
+                strokes(.15f + .8f * v, w1 * (1f + 2f * v)) { hoop(c, r, radius) }
             }
         }
+    }
+
+    /** 円を1本、いまの stroke で描く。ふるえているときは曲がった輪になる。upTo は1周のどこまで描くか */
+    private fun hoop(c: Canvas, r: Ring, radius: Float, side: Float = 1f, upTo: Float = 1f) {
+        if (sway == 0) {
+            if (upTo >= 1f) { c.drawCircle(cx, cy, s2 * radius, stroke); return }
+            rect.set(cx - s2 * radius, cy - s2 * radius, cx + s2 * radius, cy + s2 * radius)
+            c.drawArc(rect, -90f, 360f * upTo, false, stroke)
+            return
+        }
+        val n = r.bend.size
+        val last = (n * upTo.coerceIn(0f, 1f)).toInt()
+        if (last < 1) return
+        path.rewind()
+        path.fillType = Path.FillType.WINDING
+        for (i in 0..(if (upTo >= 1f) n - 1 else last)) {
+            val a = TAU * i / n - TAU / 4
+            val p = s2 * (radius + side * r.bend[i % n])
+            if (i == 0) path.moveTo(cx + cos(a) * p, cy + sin(a) * p) else path.lineTo(cx + cos(a) * p, cy + sin(a) * p)
+        }
+        if (upTo >= 1f) path.close()
+        c.drawPath(path, stroke)
+    }
+
+    private fun bendAt(r: Ring, at: Float) = if (sway == 0) 0f else r.bend[(at * r.bend.size).toInt().coerceIn(0, r.bend.size - 1)]
+
+    // 曲線の点（画面の座標）。curve で、選んだ線の見た目にして描く
+    private val lineX = FloatArray(ScoreMap.BINS + 1)
+    private val lineY = FloatArray(ScoreMap.BINS + 1)
+
+    private fun curve(c: Canvas, n: Int, closed: Boolean, color: Int, alpha: Float, w: Float, seed: Int, fill: Float = 0f) {
+        if (n < 2) return
+        path.rewind()
+        path.fillType = Path.FillType.WINDING
+        for (i in 0 until n) if (i == 0) path.moveTo(lineX[0], lineY[0]) else path.lineTo(lineX[i], lineY[i])
+        if (closed) path.close()
+        if (fill > 0f) { ink(fillP, color, fill); c.drawPath(path, fillP) }
+        if (look != 5) {
+            ink(stroke, color, 1f)
+            strokes(alpha, w) { c.drawPath(path, stroke) }
+            return
+        }
+        val g = ticks[0]
+        var k = 0
+        val last = if (closed) n else n - 1
+        for (i in 0 until last) {
+            val e = (i + 1) % n
+            val len = hypot(lineX[e] - lineX[i], lineY[e] - lineY[i])
+            val m = max(1, (len / w1 * (.5f + 1.1f * w / w1)).roundToInt())
+            for (q in 0 until m) {
+                if (k + 2 > g.size) break
+                val o = (seed * 31 + i * 9 + q * 3) and 1023
+                val t = noise[o]
+                g[k++] = lineX[i] + (lineX[e] - lineX[i]) * t + (noise[(o + 1) and 1023] - .5f) * w * 2.2f
+                g[k++] = lineY[i] + (lineY[e] - lineY[i]) * t + (noise[(o + 2) and 1023] - .5f) * w * 2.2f
+            }
+        }
+        tickN[0] = k
+        flush(c, 0, color, alpha)
+    }
+
+    /** 円の from〜to（12時から右回りに 0〜1）を描く */
+    private fun part(c: Canvas, r: Ring, radius: Float, from: Float, to: Float, color: Int, alpha: Float, w: Float, seed: Int) {
+        val n = max(2, min(lineX.size, ((to - from) * ScoreMap.BINS).toInt() + 2))
+        for (i in 0 until n) {
+            val at = from + (to - from) * i / (n - 1)
+            val a = at * TAU - TAU / 4
+            val p = (radius + bendAt(r, (at % 1f + 1f) % 1f)) * s2
+            lineX[i] = cx + cos(a) * p; lineY[i] = cy + sin(a) * p
+        }
+        curve(c, n, false, color, alpha, w, seed)
+    }
+
+    private fun moreRing(c: Canvas, s: Sheet, r: Ring, j: Int) {
+        val n = s.rings.size
+        val radius = r.rNow - .011f
+        when (ringUse) {
+            5 -> { // 音名の輪
+                for (k in 0 until 12) {
+                    val v = r.chroma[k]
+                    val on = ((v - .2f) / .25f).coerceIn(0f, 1f)
+                    part(c, r, radius, (k + .12f) / 12, (k + .88f) / 12, ScoreColors.mix(0xFFA8A298.toInt(), ringColor(s, j, .35f + .65f * v), on), .22f + .73f * on, w1 * (.8f + 4.2f * on * if (n > 3) .7f else 1f), j * 12 + k)
+                }
+                if (j == (if (glass == ScoreFilter.FAR) 0 else n - 1)) names(c, s)
+            }
+            6 -> if (j == 0) staff(c, r)
+            7 -> { // 惑星の軌道
+                base(c, r, radius, .3f)
+                val v = r.calm
+                val col = ringColor(s, j, .3f + .7f * v)
+                val way = if (j % 2 == 0) -1f else 1f
+                val tail = .03f + .3f * v
+                for (i in 0 until 8) part(c, r, radius, r.orbit + way * tail * (i + 1) / 8, r.orbit + way * tail * i / 8, col, .6f * (1f - i / 8f), w1 * (1f + 3f * v) * (1f - i / 9f), i)
+                val a = r.orbit * TAU - TAU / 4
+                val p = (radius + bendAt(r, (r.orbit + 1f) % 1f)) * s2
+                ink(fillP, col, 1f)
+                c.drawCircle(cx + cos(a) * p, cy + sin(a) * p, s2 * (.012f + .024f * v), fillP)
+            }
+            8 -> { // 形が変わる円：高さごとの強さを6方向（左右対称）に割り当てて、なめらかに結ぶ
+                val m = ScoreMap.BINS
+                val high = if (n > 3) .07f else .1f
+                for (i in 0 until m) {
+                    val at = i / m.toFloat()
+                    val u = (if (at < .5f) at * 2 else 2 - at * 2) * (WAVES.size - 1)
+                    val k = min(WAVES.size - 2, u.toInt())
+                    val z = (u - k).let { it * it * (3 - 2 * it) }
+                    val v = r.form[k] * (1 - z) + r.form[k + 1] * z
+                    val a = at * TAU - TAU / 4
+                    val p = (radius + high * (v - .1f) * (.75f + .25f * cos(u * TAU)) + bendAt(r, at)) * s2
+                    lineX[i] = cx + cos(a) * p; lineY[i] = cy + sin(a) * p
+                }
+                curve(c, m, true, ringColor(s, j, .25f + .75f * r.calm), .55f + .4f * r.calm, w1 * (1f + r.calm), j, .02f + .04f * r.calm)
+            }
+            9 -> { // 切れた円がつながる
+                val m = 8 + 4 * j
+                val f = .1f + .9f * min(1f, r.calm * 1.5f)
+                val col = ringColor(s, j, f)
+                if (f > .985f) part(c, r, radius, 0f, 1f, col, .9f, w1 * 2f, j)
+                else for (k in 0 until m) {
+                    val mid = (k + .5f) / m + j * .03f
+                    part(c, r, radius, mid - f / m / 2, mid + f / m / 2, col, .35f + .55f * f, w1 * (1f + f), j * 40 + k)
+                }
+            }
+            10 -> { // 傾く円
+                val m = 120
+                val k = cos(min(1.05f, .25f + 1.1f * r.calm))
+                val big = radius + .06f + .03f * r.calm
+                val x = cos(r.axis); val y = sin(r.axis)
+                fun put(i: Int, t: Float) {
+                    val p = (big + bendAt(r, (t % 1f + 1f) % 1f)) * s2
+                    val u = cos(t * TAU) * p; val v = sin(t * TAU) * p * k
+                    lineX[i] = cx + u * x - v * y; lineY[i] = cy + u * y + v * x
+                }
+                for (i in 0 until m) put(i, i / m.toFloat())
+                val col = ringColor(s, j, .3f + .7f * r.calm)
+                curve(c, m, true, col, .6f + .35f * r.calm, w1 * (1f + r.calm), j)
+                put(0, r.orbit)
+                ink(fillP, col, 1f)
+                c.drawCircle(lineX[0], lineY[0], s2 * (.01f + .014f * r.calm), fillP)
+            }
+            11 -> if (j == 0) tree(c, s, r)
+            12 -> if (j == 0) playlist(c, r)
+        }
+    }
+
+    /** 「音名の輪」の外側の文字。鳴っている音だけ明るくする */
+    private fun names(c: Canvas, s: Sheet) {
+        fillP.textAlign = Paint.Align.CENTER
+        fillP.textSize = s2 * .055f
+        for (k in 0 until 12) {
+            var v = 0f
+            for (r in s.rings) v = max(v, r.chroma[k])
+            val a = (k + .5f) / 12 * TAU - TAU / 4
+            ink(fillP, 0xFFF3F0E8.toInt(), .28f + .7f * ((v - .2f) / .25f).coerceIn(0f, 1f))
+            c.drawText(NAMES[k], cx + cos(a) * s2 * .945f, cy + sin(a) * s2 * .945f + s2 * .02f, fillP)
+        }
+    }
+
+    /** まるい五線譜：12時がいま。音符は左回りに流れ、1周する前に薄れる */
+    private fun staff(c: Canvas, r: Ring) {
+        val gap = .038f
+        for (k in 0 until 5) base(c, r, .5f + gap * k, .45f)
+        for (q in song) {
+            val from = 1f - (clock - q.at) / STAFF_SEC * .94f
+            val to = 1f - (clock - q.end) / STAFF_SEC * .94f
+            val fade = min(1f, ((to - .06f) * 5f).coerceIn(0f, 1f))
+            if (fade <= 0f) continue
+            val p = .5f + gap * (2f + ((q.midi - middle) / 3.4f).coerceIn(-3f, 3f))
+            val col = step(pal, ((q.midi - middle) / 20f + .5f).coerceIn(0f, 1f))
+            if (to - from > .008f) part(c, r, p, max(.06f, from), to, col, .5f * fade, w1 * 1.4f, q.midi)
+            val a = max(.06f, from) * TAU - TAU / 4
+            val d = (p + bendAt(r, max(.06f, from).coerceAtMost(.999f))) * s2
+            ink(fillP, col, fade)
+            c.drawCircle(cx + cos(a) * d, cy + sin(a) * d, s2 * .019f, fillP)
+        }
+        ink(stroke, 0xFFF3F0E8.toInt(), .7f)
+        stroke.strokeWidth = w1
+        c.drawLine(cx, cy - s2 * .475f, cx, cy - s2 * (.5f + gap * 4 + .03f), stroke)
+    }
+
+    /** 年輪：聴いた回数だけ輪がある。いちばん外は、いま聴いている分で、曲の進みに合わせて伸びる */
+    private fun tree(c: Canvas, s: Sheet, r: Ring) {
+        val done = max(0, ScoreOpts.plays(context, s.title) - if (counted && playingTitle == s.title) 1 else 0)
+        val shown = min(done, 40)
+        val gap = min(.02f, .26f / (shown + 1))
+        val odd = abs(s.title.hashCode() % 100) / 16f
+        var radius = .47f
+        for (k in 0..shown) {
+            val last = k == shown
+            val m = if (last) (songFrac * 180).toInt() + 1 else 180
+            val no = done - shown + k + 1
+            for (i in 0 until m) {
+                val a = i * TAU / 180 - TAU / 4
+                val p = (radius + gap * (.45f * sin(a * 3 + odd + k * .06f) + .3f * sin(a * 7 + odd * 2)) + bendAt(r, i / 180f) * if (last) 1f else .4f) * s2
+                lineX[i] = cx + cos(a) * p; lineY[i] = cy + sin(a) * p
+            }
+            // 5回ごとに濃い輪にして、数えやすくする
+            val mark = no % 5 == 0
+            val col = if (last) trio[0] else if (mark) trio[1] else ScoreColors.mix(trio[2], 0xFFA8A298.toInt(), .4f)
+            curve(c, m, !last, col, if (last) .95f else if (mark) .85f else .5f, w1 * if (last) 1.5f + r.mean * 3f else if (mark) 1.5f else .8f, k)
+            radius += gap * (1f + .35f * sin(k * 2.3f + odd))
+        }
+    }
+
+    /** プレイリストの輪：曲の長さに合わせて1周を分ける。いまの曲だけ太く、進んだ分を明るくする */
+    private fun playlist(c: Canvas, r: Ring) {
+        val n = queue.size
+        val radius = .53f
+        if (n == 0 || queueAt !in 0 until n) { base(c, r, radius, .3f); return }
+        // 曲が多いと、いまの曲が見えないほど細くなるので、少なくともこの幅はとる
+        val least = .035f
+        val total = queue.sum().coerceAtLeast(1f)
+        val own = max(queue[queueAt] / total, least)
+        val rest = (1f - own) / max(1f, total - queue[queueAt])
+        val gap = if (n <= 60) min(.006f, .25f / n) else 0f
+        val grey = 0xFFA8A298.toInt()
+        var at = 0f
+        var mine = 0f
+        if (n <= 60) for (k in 0 until n) {
+            val w = if (k == queueAt) own else queue[k] * rest
+            if (k == queueAt) mine = at
+            else part(c, r, radius, at + gap / 2, at + max(gap / 2 + .001f, w - gap / 2), if (k < queueAt) trio[1] else grey, if (k < queueAt) .8f else .35f, w1 * 1.8f, k)
+            at += w
+        } else {
+            for (k in 0 until queueAt) mine += queue[k] * rest
+            if (mine > .004f) part(c, r, radius, 0f, mine - .004f, trio[1], .8f, w1 * 1.8f, 1)
+            if (mine + own < .996f) part(c, r, radius, mine + own + .004f, 1f, grey, .35f, w1 * 1.8f, 2)
+        }
+        val a = mine + gap / 2 + .004f
+        val b = mine + own - gap / 2 - .004f
+        val wide = w1 * (4f + 4f * r.mean)
+        part(c, r, radius, a, b, trio[0], .45f, wide, 3)
+        if (songFrac > .01f) part(c, r, radius, a, a + (b - a) * songFrac, 0xFFF3F0E8.toInt(), .95f, wide, 4)
     }
 
     /** 線の長さ・向き・色を決める */
@@ -802,8 +1164,12 @@ class ScoreView(context: Context) : FuseView(context) {
     private companion object {
         const val GRAINS = 96
         const val LEVELS = 8
+        /** 円のふるえ：1周の波の数（低い音→高い音） */
+        val WAVES = intArrayOf(3, 5, 8, 12, 17, 23)
         const val TRAIL = 200
         const val TRAIL_SEC = 10f
+        const val STAFF_SEC = 14f
+        val NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         // 線の見た目ごとの重ね方：太さの倍率、濃さの倍率、…（筆・点・砂粒では、つなぎの線や棒に使う）
         val PASSES = arrayOf(
             floatArrayOf(1f, 1f), floatArrayOf(.5f, .5f), floatArrayOf(7f, .09f, 3.4f, .16f, 1.1f, .65f),
