@@ -147,6 +147,7 @@ object ScoreOpts {
         "標準" to emptyMap(),
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
         "ふるえる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
