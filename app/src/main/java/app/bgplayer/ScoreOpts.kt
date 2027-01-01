@@ -112,6 +112,7 @@ object ScoreOpts {
     val PRESETS: List<Pair<String, Map<Knob, Int>>> = listOf(
         "標準" to emptyMap(),
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
+        "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
