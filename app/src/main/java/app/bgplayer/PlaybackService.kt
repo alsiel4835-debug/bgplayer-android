@@ -23,6 +23,7 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private var store: QueueStore? = null
+    private var counter: PlayCounter? = null
 
     // 画面が消えたら、次につけたときに見えるよう、ロック画面の上に分割の画面を出しておく（設定がオンのとき）
     private val screenOff = object : BroadcastReceiver() {
@@ -84,6 +85,8 @@ class PlaybackService : MediaSessionService() {
             }
         })
 
+        counter = PlayCounter(this, player).also { player.addListener(it) }
+
         // 前に閉じたときの続きを用意する（流し始めはしない）
         store = QueueStore(this, player).also {
             player.addListener(it)
@@ -116,6 +119,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         unregisterReceiver(screenOff)
+        counter?.close()
         store?.close()
         store = null
         session?.run {

@@ -33,6 +33,14 @@ object Prefs {
     fun seekTimes(c: Context): Boolean = sp(c).getBoolean("seekTimes", true)
     fun setSeekTimes(c: Context, on: Boolean) = sp(c).edit().putBoolean("seekTimes", on).apply()
 
+    /** メニューに「ホーム」（曲の棚）を出す。最初はオン */
+    fun homeTab(c: Context): Boolean = sp(c).getBoolean("homeTab", true)
+    fun setHomeTab(c: Context, on: Boolean) = sp(c).edit().putBoolean("homeTab", on).apply()
+
+    /** 「ホーム」の背景に、いまの曲のジャケットをぼかして敷く。最初はオン */
+    fun homeBlur(c: Context): Boolean = sp(c).getBoolean("homeBlur", true)
+    fun setHomeBlur(c: Context, on: Boolean) = sp(c).edit().putBoolean("homeBlur", on).apply()
+
     /** タイマーを表示する（メニューに出し、再生中画面をタイマーと曲の2つに分ける）。最初はオン */
     fun timerOn(c: Context): Boolean = sp(c).getBoolean("timerOn", true)
     fun setTimerOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("timerOn", on).apply()

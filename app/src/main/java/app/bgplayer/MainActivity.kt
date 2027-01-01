@@ -44,7 +44,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.media3.common.Player
 
-open class MainActivity : ControllerActivity() {
+open class MainActivity : ControllerActivity(), HomeHost {
     /** ロック画面の上に出す版（LockPlayerActivity）かどうか。分割の再生中画面だけを出し、ほかの画面には移れない */
     protected open val lockMode: Boolean get() = false
     /** ロック画面版の「^」：ロックを解除して閉じる */
@@ -60,7 +60,7 @@ open class MainActivity : ControllerActivity() {
     private fun nowStyle() = if (lockMode) "split" else Prefs.comboStyle(this)
 
     private enum class Tab(val label: String, val icon: Icon) {
-        NOW("再生中", Icon.NOTE), SONGS("曲", Icon.LIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
+        NOW("再生中", Icon.NOTE), HOME("ホーム", Icon.HOME), SONGS("曲", Icon.LIST), TIMER("タイマー", Icon.TIMER), SETTINGS("設定", Icon.GEAR)
     }
 
     private enum class LS { HOME, DETAIL, PICK }
@@ -140,6 +140,7 @@ open class MainActivity : ControllerActivity() {
     // タイマータブの部品
     private var tsSettings = false
     private var timerOn = true // 設定「タイマーを表示する」
+    private val home = HomePage(this, this)
     private var songsMode = 0 // 曲タブ：0＝曲の一覧、1＝プレイリスト
     private var comboBar: ProgressBar? = null
     // タイマーと曲をひとつの絵にまとめた再生中画面（融合デザイン）の部品
@@ -234,6 +235,8 @@ open class MainActivity : ControllerActivity() {
         savedInstanceState?.let { s ->
             tab = Tab.values().firstOrNull { it.name == s.getString("tab") } ?: Tab.NOW
             songsMode = s.getInt("songsMode", 0)
+            s.getStringArrayList("home")?.let { home.stack.addAll(it) }
+            if (tab == Tab.HOME && !Prefs.homeTab(this)) tab = Tab.NOW
             labOpen = s.getBoolean("lab", false)
             scoreOpen = s.getBoolean("score", false)
             trying = s.getBoolean("trying", false)
@@ -279,6 +282,7 @@ open class MainActivity : ControllerActivity() {
         outState.putLong("list", curListId)
         outState.putString("q", query)
         outState.putInt("songsMode", songsMode)
+        outState.putStringArrayList("home", home.stack)
         outState.putBoolean("lab", labOpen)
         outState.putBoolean("score", scoreOpen)
         outState.putBoolean("trying", trying)
@@ -407,7 +411,7 @@ open class MainActivity : ControllerActivity() {
             if (!ui.jacket) background = roundRect(ui.bg, 0f, px(1f), ui.line)
         }
         tabItems.clear()
-        for (t in Tab.values().filter { it != Tab.TIMER || timerOn }) {
+        for (t in Tab.values().filter { (it != Tab.TIMER || timerOn) && (it != Tab.HOME || Prefs.homeTab(this)) }) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
@@ -415,6 +419,7 @@ open class MainActivity : ControllerActivity() {
                 contentDescription = t.label
                 setOnClickListener {
                     if (t == Tab.SONGS && tab == Tab.SONGS) ls = LS.HOME
+                    if (t == Tab.HOME && tab == Tab.HOME) home.stack.clear()
                     labOpen = false
                     scoreOpen = false
                     showTab(t)
@@ -448,6 +453,7 @@ open class MainActivity : ControllerActivity() {
         enterSkin(t)
         val v = when (t) {
             Tab.NOW -> if (timerOn) buildCombo() else buildNow()
+            Tab.HOME -> home.build(ui, land).also { overBg = home.back; listAdapter = home.adapter }
             Tab.SONGS -> if (songsMode == 1) buildLists() else buildSongs()
             Tab.TIMER -> buildTimer()
             Tab.SETTINGS -> if (labOpen) buildLab() else if (scoreOpen) buildScoreSettings() else buildSettings()
@@ -490,6 +496,7 @@ open class MainActivity : ControllerActivity() {
             showLists()
             return
         }
+        if (tab == Tab.HOME && home.goBack()) return
         if (tab == Tab.SETTINGS && scoreOpen) {
             scoreOpen = false
             showTab(Tab.SETTINGS)
@@ -2365,6 +2372,17 @@ open class MainActivity : ControllerActivity() {
         return col
     }
 
+    // 「ホーム」から頼まれること
+    override val homeSongs get() = songs
+    override val homeLists: List<Playlist> get() = lists
+    override val homeById get() = byId
+    override val homeMessage get() = libraryMessage
+    override val playingId get() = currentMediaId()
+    override fun homePlay(items: List<Song>, index: Int, name: String) = playQueue(items, index, name, -1L)
+    override fun homeOpenList(p: Playlist) { curListId = p.id; ls = LS.DETAIL; showLists() }
+    override fun homeAddTo(s: Song) = addToListDialog(s)
+    override fun homeShow() = showTab(Tab.HOME)
+
     private fun currentMediaId(): String? = controller?.currentMediaItem?.mediaId
 
     private inner class Row(kind: Int) {
@@ -3824,6 +3842,20 @@ open class MainActivity : ControllerActivity() {
                 Prefs.setFreeRotate(this@MainActivity, on)
                 (b as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
                 applyRotate()
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+
+        col.addView(Switch(this).apply {
+            text = "メニューに「ホーム」（最近聴いた曲やアルバムの棚）を出す"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.homeTab(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { _, on ->
+                Prefs.setHomeTab(this@MainActivity, on)
+                recreate()
             }
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
 

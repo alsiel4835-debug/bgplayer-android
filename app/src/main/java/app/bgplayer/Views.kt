@@ -28,7 +28,7 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class Icon { PLAY, PAUSE, PREV, NEXT, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, CLOSE, UP, BACK, NOTE, LIST, PLAYLIST, GEAR, SEARCH, CHECK, TIMER, DOWN }
+enum class Icon { PLAY, PAUSE, PREV, NEXT, SHUFFLE, REPEAT, REPEAT_ONE, PLUS, CLOSE, UP, BACK, NOTE, LIST, PLAYLIST, GEAR, SEARCH, CHECK, TIMER, DOWN, HOME }
 
 /** 線で描くアイコン（24×24 の座標で描いて、表示する大きさに合わせて拡大する） */
 class IconDrawable(private val icon: Icon, color: Int, thin: Boolean = false) : Drawable() {
@@ -108,6 +108,7 @@ class IconDrawable(private val icon: Icon, color: Int, thin: Boolean = false) : 
             }
             Icon.SEARCH -> { p.addCircle(11f, 11f, 6f, Path.Direction.CW); p.moveTo(15.5f, 15.5f); p.lineTo(20f, 20f) }
             Icon.CHECK -> { p.moveTo(5f, 12.5f); p.lineTo(10f, 17f); p.lineTo(19f, 7f) }
+            Icon.HOME -> { p.moveTo(4f, 11f); p.lineTo(12f, 4f); p.lineTo(20f, 11f); p.moveTo(6f, 10f); p.lineTo(6f, 20f); p.lineTo(18f, 20f); p.lineTo(18f, 10f) }
             Icon.TIMER -> {
                 p.addCircle(12f, 13f, 8f, Path.Direction.CW)
                 p.moveTo(12f, 9f); p.lineTo(12f, 13f); p.lineTo(15f, 15f)

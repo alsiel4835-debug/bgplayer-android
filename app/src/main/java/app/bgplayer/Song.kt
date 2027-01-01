@@ -15,7 +15,12 @@ data class Song(
     val artist: String,
     val durationMs: Long,
     val fileName: String = "",
-    val path: String = ""
+    val path: String = "",
+    val album: String = "",
+    val albumId: Long = 0L,
+    val track: Int = 0,
+    /** 端末に入れた時刻（秒） */
+    val added: Long = 0L
 ) {
     override fun toString(): String = title
 
@@ -45,7 +50,11 @@ object MusicLibrary {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DISPLAY_NAME,
-            MediaStore.Audio.Media.DATA
+            MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.ALBUM,
+            MediaStore.Audio.Media.ALBUM_ID,
+            MediaStore.Audio.Media.TRACK,
+            MediaStore.Audio.Media.DATE_ADDED
         )
         val out = ArrayList<Song>()
         try {
@@ -63,6 +72,10 @@ object MusicLibrary {
                 val iName = c.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME)
                 @Suppress("DEPRECATION")
                 val iData = c.getColumnIndex(MediaStore.Audio.Media.DATA)
+                val iAlbum = c.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+                val iAlbumId = c.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID)
+                val iTrack = c.getColumnIndex(MediaStore.Audio.Media.TRACK)
+                val iAdded = c.getColumnIndex(MediaStore.Audio.Media.DATE_ADDED)
                 while (c.moveToNext()) {
                     val id = c.getLong(iId)
                     val artist = c.getString(iArtist)
@@ -73,7 +86,11 @@ object MusicLibrary {
                         artist = if (artist == null || artist == "<unknown>") "" else artist,
                         durationMs = c.getLong(iDur),
                         fileName = (if (iName >= 0) c.getString(iName) else null) ?: "",
-                        path = (if (iData >= 0) c.getString(iData) else null) ?: ""
+                        path = (if (iData >= 0) c.getString(iData) else null) ?: "",
+                        album = (if (iAlbum >= 0) c.getString(iAlbum) else null)?.takeIf { it != "<unknown>" } ?: "",
+                        albumId = if (iAlbumId >= 0) c.getLong(iAlbumId) else 0L,
+                        track = if (iTrack >= 0) c.getInt(iTrack) else 0,
+                        added = if (iAdded >= 0) c.getLong(iAdded) else 0L
                     )
                 }
             }

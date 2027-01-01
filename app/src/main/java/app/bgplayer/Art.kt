@@ -56,8 +56,10 @@ object Art {
     const val RAW = 0
     const val CIRCLE = 1
     const val ROUNDED = 2
+    /** ホームの大きい絵に使う、少し大きめの元のままの絵 */
+    const val COVER = 3
 
-    private val cache = object : LruCache<Long, Bitmap>(12 * 1024 * 1024) {
+    private val cache = object : LruCache<Long, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: Long, value: Bitmap) = value.byteCount
     }
     private val missing = HashSet<Long>()
@@ -72,7 +74,7 @@ object Art {
         if (synchronized(missing) { song.id in missing }) { cb(null); return }
         val app = context.applicationContext
         pool.execute {
-            val raw = cache.get(song.id * 4 + RAW) ?: loadThumb(app, song, 192)?.also { cache.put(song.id * 4 + RAW, it) }
+            val raw = if (shape == COVER) loadThumb(app, song, 320) else cache.get(song.id * 4 + RAW) ?: loadThumb(app, song, 192)?.also { cache.put(song.id * 4 + RAW, it) }
             val out = when {
                 raw == null -> null
                 shape == CIRCLE -> circle(raw, 128)
