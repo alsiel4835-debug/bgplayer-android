@@ -63,6 +63,10 @@ object ScoreOpts {
         )
     )
     val POWER = Knob("power", "フィルターの強さ", 40, min = 0, max = 100, step = 10, unit = "%")
+    val PLATE = Knob(
+        "plate", "ガラスの板", 0, listOf("見せない", "見せる"),
+        listOf("背景は黒のまま。線だけがガラス越しの見た目になる。", "円いガラスの板が、うすく白く光って見える。")
+    )
     val LINK = Knob(
         "link", "つなぎ方", 0,
         listOf("曲にまかせる", "となりへ", "となりへ波で", "つながない", "面で囲む", "星形に", "鳴った線どうし", "グループをまたぐ"),
@@ -124,7 +128,7 @@ object ScoreOpts {
     val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
 
     val PARTS = listOf(
-        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, LINK, TIE),
+        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, PLATE, LINK, TIE),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, SWAY, SWAY_SIZE, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
@@ -137,6 +141,7 @@ object ScoreOpts {
         LAP -> TURN.get(c) != 0
         SWAY_SIZE -> SWAY.get(c) != 0
         TIE -> LINK.get(c) == 6
+        PLATE -> FILTER.get(c) in 3..4
         POWER -> FILTER.get(c) != 0
         COLORS -> ROLE.get(c) !in listOf(3, 5, 6)
         else -> true
@@ -153,7 +158,7 @@ object ScoreOpts {
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
         "砂粒" to mapOf(INK to 5, FADE to 2, LINK to 3, LINES to 32),
         "遠くの光" to mapOf(INK to 2, FILTER to 2, LINK to 1),
-        "ガラス越し" to mapOf(FILTER to 4, LINK to 3, LINES to 32),
+        "ガラス越し" to mapOf(FILTER to 4, PLATE to 1, LINK to 3, LINES to 32),
         "和音が図形に" to mapOf(LINK to 6, LINES to 16),
         "水面" to mapOf(LINK to 4, SPREAD to 2, ROLE to 1, LINES to 24),
         "熱" to mapOf(LINK to 4, SPREAD to 1, ROLE to 2, LINES to 22, REACH to 130),

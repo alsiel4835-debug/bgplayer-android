@@ -62,7 +62,7 @@ class ScoreFilter {
         val unit = n / 240f
         when (kind) {
             BLUR -> work { blur(1f + amount * 9f * unit, 2); gain(1.15f + amount * .9f) }
-            FROST -> work { blur(.8f + amount * 3.5f * unit, 1); scatter((1.5f + amount * 7f) * unit); gain(1.25f) }
+            FROST -> work { blur(.8f + amount * 3.5f * unit, 1); scatter((1.5f + amount * 7f) * unit); gain(1.4f + amount * 1.8f) }
             RIB -> if (amount > .05f) work { blur(amount * 2.2f * unit, 1) }
         }
     }
@@ -132,8 +132,8 @@ class ScoreFilter {
         }
     }
 
-    /** 加工した線を画面に出す。r は絵の半径 */
-    fun show(c: Canvas, kind: Int, amount: Float, cx: Float, cy: Float, side: Float, r: Float) {
+    /** 加工した線を画面に出す。r は絵の半径。plate：ガラスの板（白っぽい円）も描くか。描かなければ背景は黒のまま */
+    fun show(c: Canvas, kind: Int, amount: Float, cx: Float, cy: Float, side: Float, r: Float, plate: Boolean) {
         val b = bmp ?: return
         val x0 = cx - side / 2
         val y0 = cy - side / 2
@@ -143,7 +143,7 @@ class ScoreFilter {
         if (kind != RIB) {
             dst.set(x0, y0, x0 + side, y0 + side)
             c.drawBitmap(b, null, dst, paint)
-            if (kind == FROST) pane(c, cx, cy, r, .05f)
+            if (kind == FROST && plate) pane(c, cx, cy, r, .05f)
             return
         }
         // リブガラス：縦のすじ1本ごとに、まわりの景色を縮めて映す
@@ -164,7 +164,7 @@ class ScoreFilter {
             c.drawBitmap(b, src, dst, paint)
         }
         // すじの丸みの明るい所と暗い所
-        for (i in 0 until cols) {
+        if (plate) for (i in 0 until cols) {
             val x = cx - r + w * i
             val h = sqrt(max(0f, r * r - (x - cx) * (x - cx)))
             paint.color = 0x12FFFFFF
@@ -173,7 +173,7 @@ class ScoreFilter {
             c.drawRect(x + w * .86f, cy - h, x + w, cy + h, paint)
         }
         c.restore()
-        pane(c, cx, cy, r, .03f)
+        if (plate) pane(c, cx, cy, r, .03f)
     }
 
     private var sheen: Shader? = null

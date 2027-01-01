@@ -91,6 +91,7 @@ class ScoreView(context: Context) : FuseView(context) {
     // つまみ（変わったら reload）
     private var groups = 0; private var lineN = 0; private var shape = 0; private var link = 0
     private val filter = ScoreFilter()
+    private var plate = false
     private var glass = 0; private var power = 0f // フィルターの種類と強さ
     private var shotAt = 0L
     private var sway = 0; private var swaySize = 0f // 円のふるえ
@@ -146,6 +147,7 @@ class ScoreView(context: Context) : FuseView(context) {
         shape = ScoreOpts.SHAPE.get(c); link = ScoreOpts.LINK.get(c); tieVolume = ScoreOpts.TIE.get(c) == 1
         reach = ScoreOpts.REACH.get(c) / 100f; move = ScoreOpts.MOVE.get(c); spread = ScoreOpts.SPREAD.get(c)
         look = ScoreOpts.INK.get(c); fade = ScoreOpts.FADE.get(c)
+        plate = ScoreOpts.PLATE.get(c) == 1
         glass = ScoreOpts.FILTER.get(c); power = ScoreOpts.POWER.get(c) / 100f; shotAt = 0L
         sway = ScoreOpts.SWAY.get(c); swaySize = ScoreOpts.SWAY_SIZE.get(c) / 100f
         ringUse = ScoreOpts.RING.get(c)
@@ -479,7 +481,7 @@ class ScoreView(context: Context) : FuseView(context) {
                 filter.finish(glass, power)
                 shotAt = if (c.isHardwareAccelerated) at else 0L
             } else postInvalidateOnAnimation()
-            filter.show(c, glass, power, cx, cy, side, s2)
+            filter.show(c, glass, power, cx, cy, side, s2, plate)
         }
         jacket(c)
     }
