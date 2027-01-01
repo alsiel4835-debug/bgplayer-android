@@ -125,6 +125,9 @@ class SoundPitch {
         return true
     }
 
+    /** 前の曲の大きさの基準を忘れる（大きな曲のあとの静かな曲が消えないように） */
+    fun newSong() { top = 1f; melody = -1; maybe = -1 }
+
     fun fade(dt: Float) {
         for (k in notes.indices) notes[k] *= exp(-dt * 3f)
         melody = -1

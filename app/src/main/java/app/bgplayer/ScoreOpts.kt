@@ -32,13 +32,17 @@ object ScoreOpts {
             "小さな点が並んで線になる。", "細かい粒が散らばって線になる。根元は濃く、外へ行くほどまばらになる。"
         )
     )
+    val BAR = Knob(
+        "bar", "縦棒", 0, listOf("出す", "出さない"),
+        listOf("音の高さごとの棒が、外へ伸び縮みする。", "棒を消して、円だけで見せる。「音名の輪」「音名の縦幅」では、つなぎ（鳴った線どうし）が、鳴っている音名どうしを結ぶ。")
+    )
     val FADE = Knob(
         "fade", "外へ行くほど薄く", 0, listOf("しない", "少し", "消えるまで"),
         listOf("線の先まで同じ濃さ。", "先のほうが少し薄くなる。つなぎの線も少し薄くなる。", "内側から出て、先は溶けるように消える。つなぎの線はうっすら残る。")
     )
     val RING = Knob(
         "ring", "円の使い方", 0, listOf("今のまま", "曲の地図", "音量の弧", "数秒の跡", "1本だけ",
-            "音名の輪", "まるい五線譜", "惑星の軌道", "形が変わる円", "切れた円がつながる", "傾く円", "年輪", "プレイリストの輪"),
+            "音名の輪", "まるい五線譜", "惑星の軌道", "形が変わる円", "切れた円がつながる", "傾く円", "年輪", "プレイリストの輪", "音名の縦幅"),
         listOf(
             "グループごとに2本の円。線の土台。",
             "円の1周が曲の長さ。12時から右回りに、そのときの音の強さを刻む。内側が低い音、外側が高い音。一度聴いた所は曲ごとに覚えていて、次は薄く出る。",
@@ -52,7 +56,8 @@ object ScoreOpts {
             "静かなときは切れ切れの円。音が満ちると、1本につながる。",
             "円が立体的に傾いて回る。音が強いほど大きく傾く。",
             "その曲を聴くたびに輪が1本増える（30秒以上聴いたら1回）。いちばん外の輪は、聴いている間に伸びていく。",
-            "円の1周が、いま流している曲の並び全体。済んだ曲・いまの曲・これからの曲が分かる。"
+            "円の1周が、いま流している曲の並び全体。済んだ曲・いまの曲・これからの曲が分かる。",
+            "円の1周が12の音。鳴っている音の所だけ、円が上下にふくらんで震える。「縦棒」を出さないと、広く大きく見える。"
         )
     )
     val FILTER = Knob(
@@ -128,7 +133,7 @@ object ScoreOpts {
     val COLORS = Knob("colors", "色の数", 3, min = 1, max = 5, unit = "色")
 
     val PARTS = listOf(
-        "形" to listOf(GROUPS, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, PLATE, LINK, TIE),
+        "形" to listOf(GROUPS, BAR, LINES, SHAPE, INK, FADE, RING, FILTER, POWER, PLATE, LINK, TIE),
         "動き" to listOf(REACH, CALM, SENSE, MOVE, TEMPO, SPREAD, SWAY, SWAY_SIZE, TURN, LAP),
         "色" to listOf(ROLE, PICK, COLORS)
     )
@@ -153,6 +158,8 @@ object ScoreOpts {
         "標準2" to mapOf(LINES to 16, LINK to 6, ROLE to 2, PICK to 1, COLORS to 4),
         "標準3" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4),
         "標準4" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 5, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
+        "縦幅だけ" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 3, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
+        "縦幅と和音" to mapOf(LINES to 16, SHAPE to 0, INK to 5, RING to 13, BAR to 1, LINK to 6, REACH to 140, SWAY to 3, SWAY_SIZE to 20, ROLE to 2, PICK to 1, COLORS to 4),
         "曲の地図" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, RING to 1),
         "ふるえる円" to mapOf(LINES to 16, SHAPE to 0, INK to 5, LINK to 6, REACH to 130, ROLE to 2, PICK to 1, COLORS to 4, SWAY to 3),
         "消えていく光" to mapOf(INK to 2, FADE to 2, LINK to 3),
