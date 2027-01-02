@@ -687,7 +687,8 @@ open class MainActivity : ControllerActivity(), HomeHost {
         var w = v.width
         var h = v.height
         if (v is ImageView) {
-            val b = bmp ?: scene
+            // 四角く出す所は、横長の絵も正方形に広げたもの（切らずに出す画面では元の比率）
+            val b = (bmp ?: scene).let { if (wholeBox != null) it else Jacket.square(this, it) }
             page.setImageBitmap(b)
             page.scaleType = ImageView.ScaleType.CENTER_CROP
             page.outlineProvider = v.outlineProvider
@@ -2163,7 +2164,7 @@ open class MainActivity : ControllerActivity(), HomeHost {
             // プレイリストの絵：曲が変わっても同じ絵のまま
             val key = "pic:${pic.key}".hashCode()
             artSeed = seed
-            if (Lab.COLOR.get(this) == "jacket") findJacketColor(m?.artworkData, seed)
+            if (Lab.COLOR.get(this) == "jacket") findJacketColor(m?.artworkData, seed, "${m?.artist ?: ""}")
             if (key == artKey) applyArtToViews() else {
                 artKey = key
                 setArt(pic.bitmap(900), pic.tint)
@@ -2185,22 +2186,24 @@ open class MainActivity : ControllerActivity(), HomeHost {
             setArt(near, Art.tintOf(near, seed))
             return
         }
+        val who = "${m.artist ?: ""}"
         val jacket = baseUi.jacket
         val splitAuto = splitAuto
         Thread {
-            val b = Art.decodeScaled(data, 900)
+            val b = Art.decodeScaled(data, 900)?.let { Jacket.clean(this, it, seed, who) }
+            if (b != null) Jacket.square(this, b) // 画面を止めないよう、ここで作っておく
             val t = if (jacket || splitAuto) Art.tintOf(b, seed) else null
             runOnUiThread { if (artKey == key && !isDestroyed) setArt(b, t) }
         }.start()
     }
 
     /** 風景を出したまま、流れている曲のジャケットの色だけを調べる（開発用の「いつもジャケット」） */
-    private fun findJacketColor(data: ByteArray?, seed: String) {
+    private fun findJacketColor(data: ByteArray?, seed: String, who: String) {
         val key = data?.contentHashCode() ?: seed.hashCode()
         if (key == jacketColorKey) return
         jacketColorKey = key
         Thread {
-            val t = Art.tintOf(data?.let { Art.decodeScaled(it, 200) }, seed)
+            val t = Art.tintOf(data?.let { Art.decodeScaled(it, 200) }?.let { Jacket.clean(this, it, seed, who) }, seed)
             runOnUiThread {
                 if (jacketColorKey == key && !isDestroyed) {
                     jacketColor = t.glow
@@ -2243,11 +2246,11 @@ open class MainActivity : ControllerActivity(), HomeHost {
         }
         jacketArt?.let { iv ->
             val b = a ?: Art.scene(sceneIndex(artSeed), 600)
-            iv.setImageBitmap(b)
+            iv.setImageBitmap(if (wholeBox != null) b else Jacket.square(this, b))
             wholeBox?.aspect = b.width.toFloat() / b.height
         }
         if (baseUi.jacket) {
-            miniArt.setImageBitmap(a ?: Art.scene(sceneIndex(artSeed), 128))
+            miniArt.setImageBitmap(a?.let { Jacket.square(this, it) } ?: Art.scene(sceneIndex(artSeed), 128))
         } else {
             if (a != null) {
                 miniArt.background = DiscDrawable(baseUi.accent)
@@ -3007,6 +3010,31 @@ open class MainActivity : ControllerActivity(), HomeHost {
     }
 
     /** 曲タブで長押ししたとき：どのプレイリストに入れるか選ぶ */
+    /** ジャケットの出し方を変えたあとに、覚えていた絵を捨てて読み直す */
+    private fun reloadJackets() {
+        Art.forget()
+        nearArt.clear()
+        artKey = Int.MIN_VALUE
+        jacketColorKey = null
+        listAdapter?.notifyDataSetChanged()
+        refresh()
+        controller?.mediaMetadata?.let { WallpaperHelper.apply(this, it, force = true) }
+    }
+
+    /** 自動の見分けが外れた曲のために、出し方を曲ごとに選ぶ */
+    private fun jacketDialog(s: Song) {
+        AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle("「${s.title}」のジャケット")
+            .setSingleChoiceItems(Jacket.MODES.toTypedArray(), Jacket.mode(this, s.title, s.artist)) { d, which ->
+                Jacket.setMode(this, s.title, s.artist, which)
+                d.dismiss()
+                reloadJackets()
+                if (tab == Tab.HOME || tab == Tab.SONGS && songsMode == 1) showTab(tab)
+            }
+            .setNegativeButton("閉じる", null)
+            .show()
+    }
+
     private fun addToListDialog(s: Song) {
         val names = lists.map { it.name } + "＋ 新しいプレイリスト"
         AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
@@ -3029,6 +3057,7 @@ open class MainActivity : ControllerActivity(), HomeHost {
                     }
                 }
             }
+            .setNeutralButton("ジャケット") { _, _ -> jacketDialog(s) }
             .setNegativeButton("キャンセル", null)
             .show()
     }
@@ -3844,6 +3873,26 @@ open class MainActivity : ControllerActivity(), HomeHost {
                 applyRotate()
             }
         }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+
+        col.addView(Switch(this).apply {
+            text = "ジャケットの余白を切り、横長の絵はまわりをぼかして正方形にする"
+            textSize = 15f
+            setTextColor(ui.ink)
+            isChecked = Prefs.fitJacket(this@MainActivity)
+            thumbTintList = ColorStateList.valueOf(if (isChecked) ui.accent else 0xFFDDDDDD.toInt())
+            trackTintList = ColorStateList.valueOf(if (ui.jacket) 0x66FFFFFF else 0xFF4A4650.toInt())
+            setPadding(px(4f), px(8f), px(4f), px(8f))
+            setOnCheckedChangeListener { b, on ->
+                Prefs.setFitJacket(this@MainActivity, on)
+                (b as Switch).thumbTintList = ColorStateList.valueOf(if (on) ui.accent else 0xFFDDDDDD.toInt())
+                reloadJackets()
+            }
+        }, lin(MATCH, WRAP).apply { setMargins(px(18f), px(8f), px(18f), 0) })
+        col.addView(tv(13f, ui.mute).apply {
+            text = "見分けが外れた曲は、ジャケットか曲を長押しして「ジャケット」から、曲ごとに直せます。"
+            setLineSpacing(0f, 1.4f)
+            setPadding(px(22f), px(2f), px(22f), px(4f))
+        })
 
         col.addView(Switch(this).apply {
             text = "メニューに「ホーム」（最近聴いた曲やアルバムの棚）を出す"

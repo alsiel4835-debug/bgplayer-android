@@ -29,6 +29,7 @@ object WallpaperHelper {
             try {
                 val art = pic?.bitmap(900)
                     ?: data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        ?.let { Jacket.clean(app, it, "${meta.title ?: ""}", "${meta.artist ?: ""}") }?.let { Jacket.square(app, it) }
                     ?: return@Thread
                 val dm = app.resources.displayMetrics
                 val w = dm.widthPixels
@@ -39,7 +40,7 @@ object WallpaperHelper {
                 val size = w * 0.82f
                 val left = (w - size) / 2f
                 val top = h * 0.56f - size / 2f
-                // 正方形でないジャケットは、つぶさずに真ん中を切り取る
+                // 正方形でないジャケットは、つぶさない（余白は切り、横長の絵はまわりをぼかして正方形にしてある。その設定がオフなら真ん中を切り取る）
                 canvas.drawBitmap(art, Art.centerSquare(art), RectF(left, top, left + size, top + size), Paint(Paint.FILTER_BITMAP_FLAG))
                 WallpaperManager.getInstance(app).setBitmap(out, null, true, WallpaperManager.FLAG_LOCK)
             } catch (e: Exception) {

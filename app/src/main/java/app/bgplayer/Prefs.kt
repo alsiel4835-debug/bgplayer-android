@@ -33,6 +33,10 @@ object Prefs {
     fun seekTimes(c: Context): Boolean = sp(c).getBoolean("seekTimes", true)
     fun setSeekTimes(c: Context, on: Boolean) = sp(c).edit().putBoolean("seekTimes", on).apply()
 
+    /** 正方形でないジャケットを整える（余白は切り、横長の絵はまわりをぼかして正方形に）。最初はオン */
+    fun fitJacket(c: Context): Boolean = sp(c).getBoolean("fitJacket", true)
+    fun setFitJacket(c: Context, on: Boolean) = sp(c).edit().putBoolean("fitJacket", on).apply()
+
     /** メニューに「ホーム」（曲の棚）を出す。最初はオン */
     fun homeTab(c: Context): Boolean = sp(c).getBoolean("homeTab", true)
     fun setHomeTab(c: Context, on: Boolean) = sp(c).edit().putBoolean("homeTab", on).apply()

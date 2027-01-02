@@ -140,14 +140,15 @@ class HomePage(private val a: Activity, private val host: HomeHost) {
             scaleType = ImageView.ScaleType.CENTER_CROP
             clipToOutline = true
             outlineProvider = r
-            fill(this, i.songs[0])
+            // 丸く出すアーティストは、真ん中を大きく
+            fill(this, i.songs[0], if (i.group.startsWith("p")) Art.RAW else Art.COVER)
         }
     }
 
-    private fun fill(v: ImageView, s: Song) {
+    private fun fill(v: ImageView, s: Song, shape: Int) {
         v.tag = s.id
         v.setImageBitmap(Art.scene(sceneIndex(s.title), 128))
-        Art.thumb(a, s, Art.COVER) { b -> if (b != null && v.tag == s.id) v.setImageBitmap(b) }
+        Art.thumb(a, s, shape) { b -> if (b != null && v.tag == s.id) v.setImageBitmap(b) }
     }
 
     private fun items(s: Shelf) =

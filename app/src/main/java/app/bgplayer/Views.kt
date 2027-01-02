@@ -352,7 +352,7 @@ class TurntableView(
         val src = art ?: fallback
         val size = jRect.width().toInt()
         if (src != null && size > 0 && (jacket == null || jacketFor !== src || jacketSize != size)) {
-            jacket = Art.rounded(src, size, 0.05f)
+            jacket = Art.rounded(Jacket.square(context, src), size, 0.05f)
             jacketFor = src
             jacketSize = size
         }

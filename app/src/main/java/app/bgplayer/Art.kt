@@ -74,11 +74,13 @@ object Art {
         if (synchronized(missing) { song.id in missing }) { cb(null); return }
         val app = context.applicationContext
         pool.execute {
-            val raw = if (shape == COVER) loadThumb(app, song, 320) else cache.get(song.id * 4 + RAW) ?: loadThumb(app, song, 192)?.also { cache.put(song.id * 4 + RAW, it) }
+            val raw = if (shape == COVER) loadThumb(app, song, 320)?.let { Jacket.clean(app, it, song.title, song.artist) }
+            else cache.get(song.id * 4 + RAW) ?: loadThumb(app, song, 192)?.let { Jacket.clean(app, it, song.title, song.artist) }?.also { cache.put(song.id * 4 + RAW, it) }
             val out = when {
                 raw == null -> null
                 shape == CIRCLE -> circle(raw, 128)
-                shape == ROUNDED -> rounded(raw, 128, 0.16f)
+                shape == ROUNDED -> rounded(Jacket.square(app, raw), 128, 0.16f)
+                shape == COVER -> Jacket.square(app, raw)
                 else -> raw
             }
             if (out != null) cache.put(key, out) else synchronized(missing) { missing.add(song.id) }
@@ -86,7 +88,7 @@ object Art {
         }
     }
 
-    /** 曲に入っている画像を、元の縦横比のまま読み込む（終わったら cb を呼ぶ。画像がなければ null） */
+    /** 曲に入っている画像を、余白だけ取って、縦横比はそのままで読み込む（終わったら cb を呼ぶ。画像がなければ null） */
     fun embedded(context: Context, song: Song, px: Int, cb: (Bitmap?) -> Unit) {
         val app = context.applicationContext
         pool.execute {
@@ -100,7 +102,8 @@ object Art {
                 }
             } catch (e: Exception) {
                 null
-            }
+            }?.let { Jacket.clean(app, it, song.title, song.artist) }
+            if (b != null) Jacket.square(app, b) // すぐ出せるよう、ここで作っておく
             main.post { cb(b) }
         }
     }
